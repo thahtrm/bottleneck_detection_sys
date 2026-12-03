@@ -140,7 +140,7 @@ export function renderMarkdown(md) {
       closeInsight();
       closeSection();
       closeHero();
-      html.push('<div class="erw-report-hero"><div class="erw-report-kicker">Daily Project Health</div>');
+      html.push('<div class="erw-report-hero"><div class="erw-report-kicker">Daily Project</div>');
       html.push(`<h1>${escapeHtml(line.slice(2))}</h1>`);
       heroOpen = true;
     } else if (line.startsWith('## ') && /^\d+\./.test(line.slice(3).trim())) {

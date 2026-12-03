@@ -439,7 +439,7 @@ def render_health_markdown(snap: HealthSnapshot, narratives: dict[str, str] | No
     status_code, status_label = overall_status(snap)
     blocks = _section_facts_blocks(snap)
     parts: list[str] = [
-        "# Daily Project Health Report",
+        "# Daily Project Report",
         f"## {snap.project} · {o['name']}",
         f"> {snap.day_label} · TZ {snap.tz} · Generated {snap.generated_at}",
         "",
@@ -537,7 +537,7 @@ def health_md_skeleton(snap: HealthSnapshot) -> str:
     o = snap.facts["overview"]
     status_code, status_label = overall_status(snap)
     parts = [
-        "# Daily Project Health Report",
+        "# Daily Project Report",
         f"## {snap.project} · {o.get('name') or snap.project}",
         f"> {snap.day_label} · TZ {snap.tz} · Generated {snap.generated_at}",
         "",
@@ -871,7 +871,7 @@ def render_health_html(snap: HealthSnapshot, narratives: dict[str, str] | None =
 
 <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #e8eaed;background-color:#e8f7ff;margin-bottom:14px;">
 <tr><td style="padding:16px;">
-  <p style="margin:0;font-size:11px;font-weight:bold;letter-spacing:0.12em;color:#1a73e8;">DAILY PROJECT HEALTH</p>
+  <p style="margin:0;font-size:11px;font-weight:bold;letter-spacing:0.12em;color:#1a73e8;">DAILY PROJECT</p>
   <p style="margin:6px 0 4px 0;font-size:20px;font-weight:bold;color:#202124;">{escape(snap.project)} · {escape(o['name'])}</p>
   <p class="muted" style="margin:0;">{escape(snap.day_label)} · TZ {escape(snap.tz)} · Generated {escape(snap.generated_at)}</p>
   {status_row}

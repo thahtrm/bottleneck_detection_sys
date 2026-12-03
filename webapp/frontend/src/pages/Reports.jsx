@@ -89,7 +89,7 @@ export default function Reports({
     <div className="erw-reports-scope">
       <header className="erw-reports-hero">
         <div>
-          <p className="erw-reports-kicker">Daily Project Health</p>
+          <p className="erw-reports-kicker">Daily Project</p>
           <h1 className="erw-reports-title">Báo cáo</h1>
           <p className="erw-reports-subtitle">
             Báo cáo sức khỏe hàng ngày cho <strong>{project}</strong>
