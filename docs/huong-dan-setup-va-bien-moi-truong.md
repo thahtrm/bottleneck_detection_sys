@@ -393,7 +393,7 @@ BATCH_TIME=06:45
 DIGEST_TIME=08:00
 
 # --- Cấu hình PM & Trạng thái ---
-PM_NAME_BY_PROJECT={"DEMO":"Trần Bình"}
+PM_NAME_BY_PROJECT={"DEMO":"Thanh Trâm"}
 STATUS_CATEGORY_OVERRIDES={}
 ```
 

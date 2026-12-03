@@ -106,21 +106,21 @@ Trên đồ thị có hướng $G = (V, E)$ tạo từ các liên kết `Depend`
 ```
 
 ### TRACK 1: TOPOLOGICAL DAG & CPM SPECIALIST
-- **Mã nguồn**: [`track1_cpm.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/track1_cpm.py)
+- **Mã nguồn**: [`track1_cpm.py`](../track1_cpm.py)
 - **Chu kỳ Tự cải tiến**:
   * *Iteration 1*: Áp dụng công thức CPM cổ điển: $\hat{Y} = 0.5 (1 - \text{norm}(S_i)) + 0.3 \text{norm}(\text{Blast}) + 0.2 \text{norm}(\text{PageRank})$. Đạt `NDCG@10 = 0.9231`, `Prec@Top-5% = 19.85%`.
   * *Iteration 2*: Phân tích Top-50 lỗi cho thấy các task độc lập (không có link) bị đồng hạng điểm số. Tích hợp áp lực cấu trúc tiên nghiệm tại $T_0$ (`priority_norm`, `scf`, `sp_planned_ratio`). `Prec@Top-5%` tăng lên `21.58%`.
   * *Iteration 3*: Thay thế Blast Radius đơn thuần bằng **Harmonic Downstream Decay** $\sum_{v} 1/\text{dist}(u, v)$. Trên Test set, Track 1 đạt **`NDCG@10 = 0.9964`**, `ROC-AUC = 0.9293`, đóng vai trò mỏ neo cấu trúc vững chắc cho hệ thống.
 
 ### TRACK 2: CASCADING DELAY MONTE CARLO SPECIALIST
-- **Mã nguồn**: [`track2_simulation.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/track2_simulation.py)
+- **Mã nguồn**: [`track2_simulation.py`](../track2_simulation.py)
 - **Chu kỳ Tự cải tiến**:
   * *Iteration 1*: Mô phỏng Monte Carlo ($N=100$) lấy mẫu từ phân phối Log-Logistic vô điều kiện. `Spearman rho` chỉ đạt `0.0334`.
   * *Iteration 2*: Chuyển sang mô hình **Survival Accelerated Failure Time (AFT)** với hồi quy Ridge ước lượng tham số tỷ lệ $\alpha_i$ có điều kiện theo $T_0$ (`scf`, `assignee_wci`, `hist_delay`). `Spearman rho` tăng vọt lên `0.4626`, `NDCG@10` đạt `0.8187`.
   * *Iteration 3*: Mở rộng $N=300$ simulations/cohort, nâng cấp AFT sang Gradient Boosting tích hợp tương tác tải làm việc (`sp_scf`, `wci_prio`). Kết quả trên Test set: **`NDCG@10 = 0.9577`**, **`Spearman rho = 0.5294`**, `ROC-AUC = 0.9645`.
 
 ### TRACK 3: TEMPORAL GRAPH NETWORK (TGN) DYNAMIC SPECIALIST
-- **Mã nguồn**: [`track3_tgn.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/track3_tgn.py)
+- **Mã nguồn**: [`track3_tgn.py`](../track3_tgn.py)
 - **Kiến trúc & Cơ chế**:
   * Khai thác toàn bộ $372,553$ sự kiện dòng thời gian thực từ `v_tgn_events` (status change, assignee change, comments, priority, links).
   * Bộ nhớ node liên tục (**Continuous-Time Node Memory**) cập nhật qua mạng GRU $128$ chiều kết hợp Temporal Attention và cosine annealing.
@@ -130,7 +130,7 @@ Trên đồ thị có hướng $G = (V, E)$ tạo từ các liên kết `Depend`
   * *Iteration 3*: Mở rộng 18 epochs, tích hợp đặc trưng tĩnh và nhúng động $z_i(T_0)$. Trên Test set, Track 3 đạt **`NDCG@10 = 0.9929`**, **`Prec@Top-5% = 73.03%`**, **`Spearman rho = 0.7604`**, `PR-AUC = 0.8101`. Đây là mô hình đơn lẻ xuất sắc nhất toàn hệ thống.
 
 ### TRACK 4: LEARNING-TO-RANK & GBDT MULTI-TASK SPECIALIST
-- **Mã nguồn**: [`track4_ranker.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/track4_ranker.py)
+- **Mã nguồn**: [`track4_ranker.py`](../track4_ranker.py)
 - **Đặc trưng & Tối ưu**:
   * Xây dựng ma trận $67$ đặc trưng số kết hợp WCI, SCF, Text SVD (16 chiều), chỉ số gia tốc tiến độ và độ trễ lịch sử.
   * *Iteration 1*: Baseline `LGBMRanker` với mục tiêu `lambdarank`. `NDCG@10 = 0.9875`, `Prec@Top-5% = 66.47%`.
@@ -141,7 +141,7 @@ Trên đồ thị có hướng $G = (V, E)$ tạo từ các liên kết `Depend`
 
 ## 3. HỘI TỤ HYBRID STACKING (TRACK 5) & ĐÁNH GIÁ CUỐI CÙNG
 
-Mã nguồn điều phối: [`track5_hybrid_meta.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/track5_hybrid_meta.py).
+Mã nguồn điều phối: [`track5_hybrid_meta.py`](../track5_hybrid_meta.py).
 
 Meta-Ranker được huấn luyện với ràng buộc trọng số không âm (**Non-Negative Least Squares - NNLS**) độc quyền trên tập Validation để tìm phân bổ trọng số tối ưu giữa 4 góc nhìn:
 $$\hat{Y}_{\text{hybrid}} = 0.6913 \cdot \hat{Y}_{\text{tgn}} + 0.1730 \cdot \hat{Y}_{\text{cpm}} + 0.1082 \cdot \hat{Y}_{\text{cascade}} + 0.0274 \cdot \hat{Y}_{\text{lgb}}$$
@@ -180,7 +180,7 @@ $$\hat{Y}_{\text{hybrid}} = 0.6913 \cdot \hat{Y}_{\text{tgn}} + 0.1730 \cdot \ha
 
 ## 4. GIẢI THÍCH MÔ HÌNH VỚI SHAP VALUES (TOP 10 DRIVERS)
 
-Trích xuất từ [`experiments/track4_shap_top10.json`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/experiments/track4_shap_top10.json) thông qua `shap.TreeExplainer`:
+Trích xuất từ [`experiments/track4_shap_top10.json`](../experiments/track4_shap_top10.json) thông qua `shap.TreeExplainer`:
 
 | Hạng | Thuộc tính (Feature) | Mean \|SHAP\| | Ý nghĩa Nghiệp vụ Quản trị Dự án |
 | :---: | :--- | :---: | :--- |

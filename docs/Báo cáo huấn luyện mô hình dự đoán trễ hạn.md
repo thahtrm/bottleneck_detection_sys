@@ -7,10 +7,10 @@
 > [!NOTE]
 > **Thông tin Hồ sơ Nghiên cứu (Research Dossier)**:
 > - **Cương vị**: Nghiên cứu sinh Tiến sĩ (PhD Researcher / Candidate in Software Engineering & Applied Machine Learning).
-> - **Cơ sở dữ liệu trung tâm**: Kho dữ liệu Jira đa tổ chức [`data/jira.duckdb`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/data/jira.duckdb) bao gồm **2,685,911 issues**, **31,784,341 bản ghi nhật ký thay đổi (`issue_changelogs`)**, và **8,850,755 bình luận kỹ thuật (`issue_comments`)** từ 16 hệ sinh thái phần mềm mã nguồn mở và thương mại hàng đầu thế giới.
-> - **Không gian Biểu diễn Vector**: $100\%$ các tác vụ ($2,626,861$ văn bản duy nhất) được trích xuất nhúng ngữ nghĩa dày đặc 768 chiều qua mô hình Ollama `nomic-embed-text:latest` ([`data/emb_unique_all_fp16.npy`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/data/emb_unique_all_fp16.npy)).
-> - **Nguyên tắc Toàn vẹn Thời gian**: Áp dụng triệt để giao thức **Zero Temporal Data Leakage** qua thuật toán mô phỏng sự kiện lịch sử $O(N)$ trong [`prepare_censored_dataset.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/prepare_censored_dataset.py).
-> - **Mã nguồn và Thí nghiệm Thực thi**: [`evaluate_all_solutions.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/evaluate_all_solutions.py), [`pre_triage_filter.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/pre_triage_filter.py), [`evaluation_harness.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/evaluation_harness.py), [`evaluation_harness_criticality.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/evaluation_harness_criticality.py), [`track5_hybrid_meta.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/track5_hybrid_meta.py).
+> - **Cơ sở dữ liệu trung tâm**: Kho dữ liệu Jira đa tổ chức [`data/jira.duckdb`](../data/jira.duckdb) bao gồm **2,685,911 issues**, **31,784,341 bản ghi nhật ký thay đổi (`issue_changelogs`)**, và **8,850,755 bình luận kỹ thuật (`issue_comments`)** từ 16 hệ sinh thái phần mềm mã nguồn mở và thương mại hàng đầu thế giới.
+> - **Không gian Biểu diễn Vector**: $100\%$ các tác vụ ($2,626,861$ văn bản duy nhất) được trích xuất nhúng ngữ nghĩa dày đặc 768 chiều qua mô hình Ollama `nomic-embed-text:latest` ([`data/emb_unique_all_fp16.npy`](../data/emb_unique_all_fp16.npy)).
+> - **Nguyên tắc Toàn vẹn Thời gian**: Áp dụng triệt để giao thức **Zero Temporal Data Leakage** qua thuật toán mô phỏng sự kiện lịch sử $O(N)$ trong [`prepare_censored_dataset.py`](../prepare_censored_dataset.py).
+> - **Mã nguồn và Thí nghiệm Thực thi**: [`evaluate_all_solutions.py`](../evaluate_all_solutions.py), [`pre_triage_filter.py`](../pre_triage_filter.py), [`evaluation_harness.py`](../evaluation_harness.py), [`evaluation_harness_criticality.py`](../evaluation_harness_criticality.py), [`track5_hybrid_meta.py`](../track5_hybrid_meta.py).
 
 ---
 
@@ -109,7 +109,7 @@ Nghiên cứu đã thực hiện khảo sát thực nghiệm toàn diện trên 
 ## CHƯƠNG 2: KIẾN TRÚC DỮ LIỆU & PHÂN TÍCH DỊCH CHUYỂN PHÂN PHỐI THỜI GIAN (DATASET TOPOLOGY & TEMPORAL DRIFT DYNAMICS)
 
 ### 2.1. Bản Đồ Dữ Liệu & Quy Mô Kho Tri Thức Jira
-Toàn bộ nghiên cứu được neo trên cơ sở dữ liệu phân tích hiện đại [`data/jira.duckdb`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/data/jira.duckdb). Dữ liệu bao trùm **$2,685,911$ issues hợp lệ** thu thập từ **16 hệ sinh thái phần mềm lớn toàn cầu**, đại diện cho cả mô hình mã nguồn mở quy mô cộng đồng và phát triển phần mềm thương mại khép kín:
+Toàn bộ nghiên cứu được neo trên cơ sở dữ liệu phân tích hiện đại [`data/jira.duckdb`](../data/jira.duckdb). Dữ liệu bao trùm **$2,685,911$ issues hợp lệ** thu thập từ **16 hệ sinh thái phần mềm lớn toàn cầu**, đại diện cho cả mô hình mã nguồn mở quy mô cộng đồng và phát triển phần mềm thương mại khép kín:
 - **Các tổ chức phần mềm đóng góp**: `Apache Software Foundation`, `Atlassian`, `Mojang (Minecraft)`, `MariaDB`, `Qt Project`, `RedHat`, `MongoDB`, `Spring Framework`, `Sonatype`, `Hyperledger`, `IntelDAOS`, `JFrog`, `JiraEcosystem`, `Mindville`, `Sakai`, `SecondLife`.
 - **Dữ liệu tương tác thời gian thực**:
   - `issue_changelogs`: **$31,784,341$ sự kiện** lịch sử ghi nhận toàn bộ biến động trạng thái (`status`), thay đổi người nhận việc (`assignee`), điều chỉnh mức độ ưu tiên (`priority`), chuyển đổi ước lượng (`timetracking`, `story_points`), và liên kết nhánh.
@@ -162,10 +162,10 @@ Một trong những nguyên nhân hàng đầu khiến các mô hình công bố
 
 | Phân Vùng Dữ Liệu | Đường Dẫn Tệp Parquet | Số Lượng Issues | Tỷ Lệ Trễ (`is_delayed = 1`) | Khoảng Thời Gian Quan Sát | Vai Trò trong Huấn Luyện & Đánh Giá |
 | :--- | :--- | :---: | :---: | :---: | :--- |
-| **Train Resolved** | [`data/train.parquet`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/data/train.parquet) | **1,615,472** | **39.68%** | 2001 – 2018 | Khớp các pipeline tiền xử lý, huấn luyện mô hình phân loại nhị phân tĩnh |
-| **Train Censored** | [`data/train_censored.parquet`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/data/train_censored.parquet) | **1,810,894** | *Phân tích sinh tồn* | 2001 – 2018 | Tích hợp **195,422** task đang mở dưới dạng khoảng sinh tồn kiểm duyệt phải $[t_{\text{obs}}, \infty)$ |
-| **Validation Set** | [`data/val.parquet`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/data/val.parquet) | **346,172** | **33.90%** | 2018 – 2020 | Tinh chỉnh siêu tham số Bayesian Optuna, quét ngưỡng cắt tối ưu $T^*$ |
-| **Out-of-Time Test** | [`data/test.parquet`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/data/test.parquet) | **346,174** | **21.68%** *(75,050 trễ / 271,124 đúng)* | 2020 – 2022 | Đóng băng kiểm định độc lập một lần duy nhất (**Final Blind Benchmark**) |
+| **Train Resolved** | [`data/train.parquet`](../data/train.parquet) | **1,615,472** | **39.68%** | 2001 – 2018 | Khớp các pipeline tiền xử lý, huấn luyện mô hình phân loại nhị phân tĩnh |
+| **Train Censored** | [`data/train_censored.parquet`](../data/train_censored.parquet) | **1,810,894** | *Phân tích sinh tồn* | 2001 – 2018 | Tích hợp **195,422** task đang mở dưới dạng khoảng sinh tồn kiểm duyệt phải $[t_{\text{obs}}, \infty)$ |
+| **Validation Set** | [`data/val.parquet`](../data/val.parquet) | **346,172** | **33.90%** | 2018 – 2020 | Tinh chỉnh siêu tham số Bayesian Optuna, quét ngưỡng cắt tối ưu $T^*$ |
+| **Out-of-Time Test** | [`data/test.parquet`](../data/test.parquet) | **346,174** | **21.68%** *(75,050 trễ / 271,124 đúng)* | 2020 – 2022 | Đóng băng kiểm định độc lập một lần duy nhất (**Final Blind Benchmark**) |
 
 #### Xử Lý Toán Học Cho Dữ Liệu Kiểm Duyệt Phải (Right-Censored Data):
 Tại mốc cắt dữ liệu kết thúc tập Train ($t_{\text{cut}} = \text{2018-12-31}$), có $195,422$ nhiệm vụ vẫn đang trong trạng thái xử lý (`is_resolved = 0`). Trong phân loại nhị phân truyền thống, người ta thường loại bỏ nhóm này hoặc gán nhãn tùy tiện, dẫn đến hiện tượng chệch lựa chọn sống sót (Survivorship Bias). 
@@ -349,7 +349,7 @@ Quy chuẩn này cho phép mô hình học được toàn bộ tri thức từ *
 ---
 
 ### 3.5. Cổng Sàng Lọc Tiền Dự Đoán 3 Lớp (Three-Layer Pre-Prediction Purification Gate)
-Để giải quyết dứt điểm lượng $178,251$ nhiệm vụ ảo (`Non-Work` / `Duplicate`) chiếm hơn một nửa tập Test, chúng tôi xây dựng kiến trúc **Stage 1 Pre-Prediction Purification Gate** ([`pre_triage_filter.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/pre_triage_filter.py)) vận hành độc lập trước khi kích hoạt bộ dự đoán trễ hạn:
+Để giải quyết dứt điểm lượng $178,251$ nhiệm vụ ảo (`Non-Work` / `Duplicate`) chiếm hơn một nửa tập Test, chúng tôi xây dựng kiến trúc **Stage 1 Pre-Prediction Purification Gate** ([`pre_triage_filter.py`](../pre_triage_filter.py)) vận hành độc lập trước khi kích hoạt bộ dự đoán trễ hạn:
 
 ```mermaid
 flowchart TD
@@ -385,7 +385,7 @@ flowchart TD
    - Huấn luyện trên toàn bộ 264 đặc trưng tĩnh tại $T_0$.
    - Hiệu năng phân loại Non-Work đạt mức đột phá: **$\text{ROC-AUC} = 0.9686$**, **$\text{PR-AUC} = 0.9761$**.
 
-#### Thực Nghiệm Đánh Đổi Ngưỡng Lọc Sơ Tuyển ([`experiments/pre_triage/pre_triage_summary.json`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/experiments/pre_triage/pre_triage_summary.json)):
+#### Thực Nghiệm Đánh Đổi Ngưỡng Lọc Sơ Tuyển ([`experiments/pre_triage/pre_triage_summary.json`](../experiments/pre_triage/pre_triage_summary.json)):
 Quét ngưỡng quyết định xác suất $P(\text{Non-Work})$ từ $0.60$ đến $0.90$ trên toàn bộ $346,174$ issues tập Test:
 
 | Ngưỡng Kiểm Duyệt ($T_0^+$) | Số Task Bị Chặn Khỏi Mô Hình Trễ | Độ Chính Xác Chặn Task Ảo ($\text{Prec}_{\text{NW}}$) | Tỷ Lệ Xóa Sổ Task Ảo ($\text{Recall}_{\text{NW}}$) | Tỷ Lệ Xóa Sổ Bug Trùng Lặp ($\text{Recall}_{\text{Dup}}$) | Số Task Trễ Bị Chặn Nhầm | Tỷ Lệ Bảo Toàn Task Trễ Kỹ Thuật |
@@ -463,16 +463,16 @@ Trong đó:
 ## CHƯƠNG 5: THỰC NGHIỆM ĐỐI ĐẦU & ĐÁNH GIÁ HIỆU NĂNG TOÀN DIỆN (EMPIRICAL EVALUATION & COMPREHENSIVE BENCHMARKS)
 
 ### 5.1. Bảng Đối Đầu 5 Track Mô Hình Cốt Lõi tại $T_0$ trên Toàn Bộ Tập Test ($N = 346,174$)
-Tất cả 5 mô hình cốt lõi được huấn luyện trên ma trận **264 đặc trưng số kỹ thuật số** và tối ưu hóa siêu tham số qua 35 trials Bayesian Optimization (Optuna). Đánh giá độc lập trên tập Out-of-Time Test Set qua [`evaluation_harness.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/evaluation_harness.py):
+Tất cả 5 mô hình cốt lõi được huấn luyện trên ma trận **264 đặc trưng số kỹ thuật số** và tối ưu hóa siêu tham số qua 35 trials Bayesian Optimization (Optuna). Đánh giá độc lập trên tập Out-of-Time Test Set qua [`evaluation_harness.py`](../evaluation_harness.py):
 
 | Track Mô Hình tại $T_0$ | Script Huấn Luyện | Ngưỡng $T^*$ | Precision | Recall | F1-Score | PR-AUC | ROC-AUC | Brier Score | TP | FP | TN | FN |
 | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
-| **Track 1: XGBoost Binary** | [`train_xgboost.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/train_xgboost.py) | 0.47 | 0.4017 | 0.7686 | 0.5277 | **0.4906** | **0.7939** | 0.1781 | 57,686 | 85,901 | 185,223 | 17,364 |
-| **Track 2: XGBoost Survival AFT** | [`train_survival_aft.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/train_survival_aft.py) | 0.08 | **0.4165** | 0.7341 | **0.5314** | 0.4653 | 0.7890 | 0.1612 | 55,093 | 77,198 | 193,926 | 19,957 |
-| **Track 3a: CatBoost Survival AFT** | [`train_catboost_survival.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/train_catboost_survival.py) | 0.21 | 0.3450 | **0.8406** | 0.4893 | 0.4107 | 0.7445 | **0.1521** | 63,084 | 119,746 | 151,378 | 11,966 |
-| **Track 3b: CatBoost Competing Risks** | [`train_catboost_survival.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/train_catboost_survival.py) | 0.46 | 0.3845 | **0.8180** | 0.5231 | 0.4844 | 0.7935 | 0.1668 | 61,388 | 98,282 | 172,842 | 13,662 |
-| **Track 4: CatBoost Cox (Breslow)** | [`train_catboost_cox.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/train_catboost_cox.py) | 0.31 | 0.3310 | 0.6723 | 0.4436 | 0.3639 | 0.7176 | 0.1663 | 50,453 | 101,979 | 169,145 | 24,597 |
-| **Track 5: Pre-Triage Two-Stage** | [`pre_triage_filter.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/pre_triage_filter.py) | 0.46 | 0.3955 | **0.8033** | 0.5301 | 0.4860 | 0.7952 | 0.1563 | 60,287 | 92,138 | 178,986 | 14,763 |
+| **Track 1: XGBoost Binary** | [`train_xgboost.py`](../train_xgboost.py) | 0.47 | 0.4017 | 0.7686 | 0.5277 | **0.4906** | **0.7939** | 0.1781 | 57,686 | 85,901 | 185,223 | 17,364 |
+| **Track 2: XGBoost Survival AFT** | [`train_survival_aft.py`](../train_survival_aft.py) | 0.08 | **0.4165** | 0.7341 | **0.5314** | 0.4653 | 0.7890 | 0.1612 | 55,093 | 77,198 | 193,926 | 19,957 |
+| **Track 3a: CatBoost Survival AFT** | [`train_catboost_survival.py`](../train_catboost_survival.py) | 0.21 | 0.3450 | **0.8406** | 0.4893 | 0.4107 | 0.7445 | **0.1521** | 63,084 | 119,746 | 151,378 | 11,966 |
+| **Track 3b: CatBoost Competing Risks** | [`train_catboost_survival.py`](../train_catboost_survival.py) | 0.46 | 0.3845 | **0.8180** | 0.5231 | 0.4844 | 0.7935 | 0.1668 | 61,388 | 98,282 | 172,842 | 13,662 |
+| **Track 4: CatBoost Cox (Breslow)** | [`train_catboost_cox.py`](../train_catboost_cox.py) | 0.31 | 0.3310 | 0.6723 | 0.4436 | 0.3639 | 0.7176 | 0.1663 | 50,453 | 101,979 | 169,145 | 24,597 |
+| **Track 5: Pre-Triage Two-Stage** | [`pre_triage_filter.py`](../pre_triage_filter.py) | 0.46 | 0.3955 | **0.8033** | 0.5301 | 0.4860 | 0.7952 | 0.1563 | 60,287 | 92,138 | 178,986 | 14,763 |
 
 #### Nhận Định Thực Nghiệm Cốt Lõi:
 - **CatBoost Competing Risks (Track 3b)** đạt trạng thái cân bằng tốt nhất để bảo toàn ràng buộc $\text{Recall} \ge 80\%$ ($\text{Recall} = 81.80\%$, $\text{F1} = 0.5231$).
@@ -480,7 +480,7 @@ Tất cả 5 mô hình cốt lõi được huấn luyện trên ma trận **264 
 - **Track 5 (Pre-Triage Two-Stage)** vượt trội mọi mô hình đơn lẻ: bảo toàn $\text{Recall} = 80.33\%$ trong khi nâng $\text{Precision}$ lên $39.55\%$, triệt tiêu ngay $6,144$ cảnh báo giả.
 
 ### 5.2. Bảng Đối Đầu Toàn Diện 7 Giải Pháp (Từ $T_0$ Đến Sinh Tồn Động $T_{14}$)
-Dữ liệu trích xuất từ [`experiments/solutions_benchmark.json`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/experiments/solutions_benchmark.json) trên **$346,174$ issues kiểm thử**:
+Dữ liệu trích xuất từ [`experiments/solutions_benchmark.json`](../experiments/solutions_benchmark.json) trên **$346,174$ issues kiểm thử**:
 
 | Giải Pháp Triển Khai | Precision | Recall | F1-Score | PR-AUC | ROC-AUC | Brier | Lượng FP Giảm (vs $T_0$) | Alert Rate | Tỷ Lệ Báo Sai (FDR) |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -511,7 +511,7 @@ Khoảng thời gian 72 giờ đầu tiên sau khi tạo issue là "cửa sổ v
    - Khi xuất hiện sự kiện liên kết Git Commit / PR (`RemoteIssueLink`) hoặc log giờ làm việc (`WorklogId`) trong 72h đầu, tỷ lệ trễ hạn giảm từ $45.02\%$ xuống chỉ còn **$18.71\%$ – $19.70\%$** (nghĩa là $>80\%$ hoàn thành đúng hạn).
    - Khi kỹ sư phụ trách (`assignee`) trực tiếp vào comment, xác suất đúng hạn tăng gấp **$2.42$ lần**.
 
-#### Bảng Thực Nghiệm 4 Cấp Độ Khử Nhiễu Giai Đoạn $T_1 - T_3$ ([`experiments/t1_t3_noise_reduction_benchmark.json`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/experiments/t1_t3_noise_reduction_benchmark.json)):
+#### Bảng Thực Nghiệm 4 Cấp Độ Khử Nhiễu Giai Đoạn $T_1 - T_3$ ([`experiments/t1_t3_noise_reduction_benchmark.json`](../experiments/t1_t3_noise_reduction_benchmark.json)):
 
 | Mốc Thời Gian & Cấp Độ Khử Nhiễu | Precision | Recall | F1-Score | PR-AUC | ROC-AUC | Brier Score | FP Triệt Tiêu (vs $T_0$) | FDR |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -523,7 +523,7 @@ Khoảng thời gian 72 giờ đầu tiên sau khi tạo issue là "cửa sổ v
 | **$T_3$ (72h) — Chế Độ High-Precision Gate ($T^* = 0.52$)** | **0.6436** | 0.7709 | **0.7015** | **0.7567** | **0.9296** | **0.0932** | **-66,246 FP (-67.4%)** | **35.6%** |
 
 ### 5.4. Đánh Giá Khả Năng Giải Thích Mô Hình qua Giá Trị SHAP (Global Feature Attribution)
-Trích xuất từ [`experiments/xgboost/shap_summary.json`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/experiments/xgboost/shap_summary.json) qua phương pháp TreeExplainer:
+Trích xuất từ [`experiments/xgboost/shap_summary.json`](../experiments/xgboost/shap_summary.json) qua phương pháp TreeExplainer:
 
 | Hạng | Tên Đặc Trưng (`Feature`) | Mean $\|\text{SHAP}\|$ | Cơ Chế & Ý Nghĩa Nghiệp Vụ Phần Mềm |
 | :---: | :--- | :---: | :--- |
@@ -561,15 +561,15 @@ Trong đồ thị có hướng biểu diễn các mối quan hệ phụ thuộc 
 - **Nhóm nhãn dương P0 (Top-5% Criticality)**: Được xác định dựa trên xếp hạng phân vị tổng hòa giữa đường găng CPM, mức độ ưu tiên và Marginal Slippage.
 
 Hệ thống triển khai 5 Track nghiên cứu độc lập trước khi hội tụ:
-- **Track 1 (Topological DAG & Harmonic CPM Slack)** ([`track1_cpm.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/track1_cpm.py)): Tính toán đường găng chuyển tiếp/nghịch đảo và phân rã độ suy giảm điều hòa hạ lưu $\sum_{v} 1/\text{dist}(u, v)$.
-- **Track 2 (Cascading Monte Carlo Stochastic Simulation)** ([`track2_simulation.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/track2_simulation.py)): Mô phỏng $N=300$ kịch bản ngẫu nhiên dựa trên phân phối thời gian sống Survival AFT có điều kiện.
-- **Track 3 (Temporal Graph Network - TGN Dynamic Graph)** ([`track3_tgn.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/track3_tgn.py)): Kiến trúc mạng đồ thị sâu với **Bộ nhớ node liên tục (Continuous-Time Node Memory)** qua mạng GRU 128 chiều kết hợp Temporal Attention trên dòng $372,553$ sự kiện tương tác thời gian thực.
-- **Track 4 (Learning-to-Rank Multi-Task GBDT)** ([`track4_ranker.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/track4_ranker.py)): Thuật toán LambdaRank tối ưu hóa trực tiếp độ đo NDCG@10 với 67 đặc trưng đồ thị và ngữ nghĩa.
-- **Track 5 (Hybrid Stacking Meta-Ranker)** ([`track5_hybrid_meta.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/track5_hybrid_meta.py)): Học máy đa góc nhìn kết hợp trọng số không âm (Non-Negative Least Squares - NNLS) trên tập Validation:
+- **Track 1 (Topological DAG & Harmonic CPM Slack)** ([`track1_cpm.py`](../track1_cpm.py)): Tính toán đường găng chuyển tiếp/nghịch đảo và phân rã độ suy giảm điều hòa hạ lưu $\sum_{v} 1/\text{dist}(u, v)$.
+- **Track 2 (Cascading Monte Carlo Stochastic Simulation)** ([`track2_simulation.py`](../track2_simulation.py)): Mô phỏng $N=300$ kịch bản ngẫu nhiên dựa trên phân phối thời gian sống Survival AFT có điều kiện.
+- **Track 3 (Temporal Graph Network - TGN Dynamic Graph)** ([`track3_tgn.py`](../track3_tgn.py)): Kiến trúc mạng đồ thị sâu với **Bộ nhớ node liên tục (Continuous-Time Node Memory)** qua mạng GRU 128 chiều kết hợp Temporal Attention trên dòng $372,553$ sự kiện tương tác thời gian thực.
+- **Track 4 (Learning-to-Rank Multi-Task GBDT)** ([`track4_ranker.py`](../track4_ranker.py)): Thuật toán LambdaRank tối ưu hóa trực tiếp độ đo NDCG@10 với 67 đặc trưng đồ thị và ngữ nghĩa.
+- **Track 5 (Hybrid Stacking Meta-Ranker)** ([`track5_hybrid_meta.py`](../track5_hybrid_meta.py)): Học máy đa góc nhìn kết hợp trọng số không âm (Non-Negative Least Squares - NNLS) trên tập Validation:
   $$\hat{Y}_{\text{hybrid}} = 0.6913 \cdot \hat{Y}_{\text{tgn}} + 0.1730 \cdot \hat{Y}_{\text{cpm}} + 0.1082 \cdot \hat{Y}_{\text{cascade}} + 0.0274 \cdot \hat{Y}_{\text{lgb}}$$
 
 ### 6.3. Kiểm Toán 4 Ràng Buộc Cứng (Hard Constraints Audit) trên Pilot Spring Ecosystem
-Kết quả kiểm tra độc lập trên **$10,374$ issues của Out-of-Time Test Set** (trích xuất từ [`experiments/leaderboard_criticality.json`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/experiments/leaderboard_criticality.json)):
+Kết quả kiểm tra độc lập trên **$10,374$ issues của Out-of-Time Test Set** (trích xuất từ [`experiments/leaderboard_criticality.json`](../experiments/leaderboard_criticality.json)):
 
 | Hạng | Mô Hình / Track Nghiên Cứu | NDCG@10 (Global) | NDCG@10 (Grouped) | Precision@Top-5% (P0 Alerts) | Recall@Top-5% (P0 Caught) | Spearman Rank $\rho$ | PR-AUC (P0 Alert) | ROC-AUC | Trạng Thái Ràng Buộc |
 | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -590,7 +590,7 @@ Kiểm Toán 4 Ràng Buộc Khắt Khe:
 ### 6.4. Đóng Góp Kiến Trúc Đa Tầm Nhìn & Phân Tích SHAP của Meta-Ranker
 - **TGN Dynamic Graph ($69.13\%$)**: Nắm giữ trọng số áp đảo nhờ khả năng lưu vết tương tác động, nhịp độ bình luận và sự luân chuyển kỹ sư trên đồ thị thời gian thực.
 - **Topological CPM ($17.30\%$)**: Giữ vai trò mỏ neo cấu trúc hình học, đảm bảo các task nằm trên đường găng tuyệt đối không bị bỏ sót.
-- **Top 5 Thuộc tính Chi phối Task Criticality** (SHAP values từ [`experiments/track4_shap_top10.json`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/experiments/track4_shap_top10.json)):
+- **Top 5 Thuộc tính Chi phối Task Criticality** (SHAP values từ [`experiments/track4_shap_top10.json`](../experiments/track4_shap_top10.json)):
   1. `priority_norm` (Mean $|\text{SHAP}| = 0.1089$): Mức độ khẩn cấp được gán nhãn.
   2. `story_points` (Mean $|\text{SHAP}| = 0.0626$): Quy mô khối lượng công việc.
   3. `active_per_completed` (Mean $|\text{SHAP}| = 0.0282$): Áp lực tải của người phụ trách.
@@ -601,30 +601,30 @@ Kiểm Toán 4 Ràng Buộc Khắt Khe:
 
 ## CHƯƠNG 7: HỆ THỐNG BIỂU ĐỒ TRỰC QUAN HÓA CHUYÊN SÂU (VISUALIZATION COMPENDIUM)
 
-Dưới đây là bộ sưu tập các biểu đồ thực nghiệm độ phân giải cao trích xuất trực tiếp từ kho lưu trữ [`figures/`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/figures/):
+Dưới đây là bộ sưu tập các biểu đồ thực nghiệm độ phân giải cao trích xuất trực tiếp từ kho lưu trữ [`figures/`](../figures):
 
 ````carousel
-![So sánh toàn diện các Giải pháp trên 4 phương diện: Precision-Recall, Triệt tiêu FP, Alert Fatigue & Lộ trình T0-T1-T2-T3-T5-T7-T14](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/figures/solutions_comparison.png)
+![So sánh toàn diện các Giải pháp trên 4 phương diện: Precision-Recall, Triệt tiêu FP, Alert Fatigue & Lộ trình T0-T1-T2-T3-T5-T7-T14](../figures/solutions_comparison.png)
 <!-- slide -->
-![Phân tích Chuyên sâu Khử nhiễu Giai đoạn Sớm T1 - T3: Triệt tiêu FP, Đột phá PR-AUC, Đảo ngược Chế độ Bayes & Độ chính xác](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/figures/t1_t3_noise_reduction.png)
+![Phân tích Chuyên sâu Khử nhiễu Giai đoạn Sớm T1 - T3: Triệt tiêu FP, Đột phá PR-AUC, Đảo ngược Chế độ Bayes & Độ chính xác](../figures/t1_t3_noise_reduction.png)
 <!-- slide -->
-![Đánh đổi Precision - Recall và Số lượng FP bị triệt tiêu khi quét ngưỡng Bộ lọc Tiền Triage (Track 5)](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/figures/pre_triage_tradeoff.png)
+![Đánh đổi Precision - Recall và Số lượng FP bị triệt tiêu khi quét ngưỡng Bộ lọc Tiền Triage (Track 5)](../figures/pre_triage_tradeoff.png)
 <!-- slide -->
-![Đường cong Precision-Recall và ROC của 5 Track Mô hình Cốt lõi trên Out-of-Time Test Set](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/figures/pr_roc_curves.png)
+![Đường cong Precision-Recall và ROC của 5 Track Mô hình Cốt lõi trên Out-of-Time Test Set](../figures/pr_roc_curves.png)
 <!-- slide -->
-![Ma trận Nhầm lẫn (Confusion Matrices) của 5 Track Mô hình Cốt lõi trên 346,174 Issues tập Test](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/figures/confusion_matrices.png)
+![Ma trận Nhầm lẫn (Confusion Matrices) của 5 Track Mô hình Cốt lõi trên 346,174 Issues tập Test](../figures/confusion_matrices.png)
 <!-- slide -->
-![Top 10 Đặc Trưng Quyết Định Nguy Cơ Trễ Hạn theo SHAP Value](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/figures/shap_top10.png)
+![Top 10 Đặc Trưng Quyết Định Nguy Cơ Trễ Hạn theo SHAP Value](../figures/shap_top10.png)
 <!-- slide -->
-![Biểu đồ Tổng hợp Thực nghiệm Task Criticality & Cascading Delay Risk](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/figures/task_criticality_benchmark.png)
+![Biểu đồ Tổng hợp Thực nghiệm Task Criticality & Cascading Delay Risk](../figures/task_criticality_benchmark.png)
 ````
 
 ### Phân Tích Chuyên Sâu Từng Biểu Đồ:
-1. **Biểu đồ Đối đầu Toàn diện ([`figures/solutions_comparison.png`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/figures/solutions_comparison.png))**: Minh chứng cho bước nhảy vọt hiệu năng từ vùng giới hạn $T_0$ ($\text{Precision} \approx 38\%$, $\text{FDR} \approx 62\%$) lên vùng tối ưu Solution 7 ($\text{Precision} = 77.44\%$, $\text{Recall} = 86.31\%$, $\text{FDR} = 22.6\%$).
-2. **Biểu đồ Khử nhiễu Sớm $T_1 - T_3$ ([`figures/t1_t3_noise_reduction.png`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/figures/t1_t3_noise_reduction.png))**: Phản ánh sự suy giảm dốc đứng của số lượng cảnh báo giả từ $98,282$ ($T_0$) xuống $44,604$ ($T_1$) và $37,651$ ($T_3$), đưa $\text{F1-Score}$ vượt mốc $0.70$ chỉ sau 3 ngày.
-3. **Biểu đồ Đánh đổi Cổng Sơ tuyển ([`figures/pre_triage_tradeoff.png`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/figures/pre_triage_tradeoff.png))**: Minh họa điểm uốn Pareto tại ngưỡng $0.80$, nơi hệ thống triệt tiêu tối đa $152\text{k}$ task ảo mà tỷ lệ bảo toàn task trễ thực tế vẫn đạt $97.50\%$.
-4. **Đường cong PR & ROC ([`figures/pr_roc_curves.png`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/figures/pr_roc_curves.png))**: Thể hiện ưu thế vượt trội của CatBoost Competing Risks và Pre-Triage trên toàn bộ dải ngưỡng so với mô hình tuyến tính và Survival AFT thuần túy.
-5. **Tổng hợp Task Criticality ([`figures/task_criticality_benchmark.png`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/figures/task_criticality_benchmark.png))**: Khẳng định sự áp đảo của kiến trúc Hybrid Stacking và TGN Dynamic Memory, đạt điểm số $\text{NDCG@10} = 0.9966$ và $\text{Precision@Top-5\%} = 77.26\%$.
+1. **Biểu đồ Đối đầu Toàn diện ([`figures/solutions_comparison.png`](../figures/solutions_comparison.png))**: Minh chứng cho bước nhảy vọt hiệu năng từ vùng giới hạn $T_0$ ($\text{Precision} \approx 38\%$, $\text{FDR} \approx 62\%$) lên vùng tối ưu Solution 7 ($\text{Precision} = 77.44\%$, $\text{Recall} = 86.31\%$, $\text{FDR} = 22.6\%$).
+2. **Biểu đồ Khử nhiễu Sớm $T_1 - T_3$ ([`figures/t1_t3_noise_reduction.png`](../figures/t1_t3_noise_reduction.png))**: Phản ánh sự suy giảm dốc đứng của số lượng cảnh báo giả từ $98,282$ ($T_0$) xuống $44,604$ ($T_1$) và $37,651$ ($T_3$), đưa $\text{F1-Score}$ vượt mốc $0.70$ chỉ sau 3 ngày.
+3. **Biểu đồ Đánh đổi Cổng Sơ tuyển ([`figures/pre_triage_tradeoff.png`](../figures/pre_triage_tradeoff.png))**: Minh họa điểm uốn Pareto tại ngưỡng $0.80$, nơi hệ thống triệt tiêu tối đa $152\text{k}$ task ảo mà tỷ lệ bảo toàn task trễ thực tế vẫn đạt $97.50\%$.
+4. **Đường cong PR & ROC ([`figures/pr_roc_curves.png`](../figures/pr_roc_curves.png))**: Thể hiện ưu thế vượt trội của CatBoost Competing Risks và Pre-Triage trên toàn bộ dải ngưỡng so với mô hình tuyến tính và Survival AFT thuần túy.
+5. **Tổng hợp Task Criticality ([`figures/task_criticality_benchmark.png`](../figures/task_criticality_benchmark.png))**: Khẳng định sự áp đảo của kiến trúc Hybrid Stacking và TGN Dynamic Memory, đạt điểm số $\text{NDCG@10} = 0.9966$ và $\text{Precision@Top-5\%} = 77.26\%$.
 
 ---
 
@@ -680,7 +680,7 @@ Tuân thủ quy chuẩn nghiên cứu thực nghiệm trong Công nghệ Phần 
 
 1. **Tính Giá trị Bên trong (Internal Validity)**:
    - *Mối đe dọa*: Rò rỉ thông tin tương lai trong quá trình trích xuất đặc trưng.
-   - *Biện pháp kiểm soát*: Toàn bộ quy trình trích xuất tại [`prepare_censored_dataset.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/prepare_censored_dataset.py) được xây dựng trên thuật toán mô phỏng sự kiện $O(N)$ nghiêm ngặt. Mọi đặc trưng số, TF-IDF, và nhúng vector tại $T_0$ đều được tính toán chỉ dựa trên dữ liệu quá khứ ($t \le \text{created\_ts}$).
+   - *Biện pháp kiểm soát*: Toàn bộ quy trình trích xuất tại [`prepare_censored_dataset.py`](../prepare_censored_dataset.py) được xây dựng trên thuật toán mô phỏng sự kiện $O(N)$ nghiêm ngặt. Mọi đặc trưng số, TF-IDF, và nhúng vector tại $T_0$ đều được tính toán chỉ dựa trên dữ liệu quá khứ ($t \le \text{created\_ts}$).
 2. **Tính Giá trị Bên ngoài (External Validity)**:
    - *Mối đe dọa*: Khả năng tổng quát hóa của mô hình khi chuyển đổi giữa các tổ chức khác nhau.
    - *Biện pháp kiểm soát*: Nghiên cứu không chỉ thử nghiệm trên một dự án đơn lẻ mà bao trùm **$2.68\text{M}$ issues trên 16 hệ sinh thái phần mềm lớn**, đại diện cho các phong cách quy trình từ Scrum, Kanban đến mã nguồn mở phân tán.
@@ -713,4 +713,4 @@ Bản báo cáo đã trình bày một công trình nghiên cứu toàn diện, 
    - Các kết quả thực nghiệm và chứng minh toán học trong báo cáo này hoàn toàn đủ độ chín và quy mô để đệ trình lên các hội nghị/tạp chí đầu ngành về Kỹ nghệ Phần mềm (như IEEE TSE, ACM TOSEM, ICSE, hoặc MSR). Bạn có dự định hướng kết quả nghiên cứu này thành một ấn phẩm khoa học quốc tế hay định hướng đóng gói sản phẩm thương mại?
 
 ---
-*Báo cáo nghiên cứu khoa học chi tiết được lưu trữ và lập chỉ mục hoàn tất tại hệ thống tài liệu dự án [`docs/Báo cáo huấn luyện mô hình dự đoán trễ hạn.md`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/docs/Báo%20cáo%20huấn%20luyện%20mô%20hình%20dự%20đoán%20trễ%20hạn.md).*
+*Báo cáo nghiên cứu khoa học chi tiết được lưu trữ và lập chỉ mục hoàn tất tại hệ thống tài liệu dự án [`docs/Báo cáo huấn luyện mô hình dự đoán trễ hạn.md`](Báo%20cáo%20huấn%20luyện%20mô%20hình%20dự%20đoán%20trễ%20hạn.md).*

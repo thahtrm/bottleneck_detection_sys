@@ -29,8 +29,8 @@ def test_settings_parse_env(monkeypatch):
     from erw.settings import Settings
 
     monkeypatch.setenv("JIRA_PROJECTS", "DEMO,PAY")
-    monkeypatch.setenv("PM_NAME_BY_PROJECT", '{"DEMO":"Trần Bình"}')
+    monkeypatch.setenv("PM_NAME_BY_PROJECT", '{"DEMO":"Thanh Trâm"}')
     s = Settings(_env_file=None)
     assert s.jira_projects == ["DEMO", "PAY"]
-    assert s.pm_name_by_project == {"DEMO": "Trần Bình"}
+    assert s.pm_name_by_project == {"DEMO": "Thanh Trâm"}
     assert s.model_mode == "shadow" and s.db_url == "sqlite:///var/erw.db"

@@ -136,7 +136,7 @@ Không ai trong kế hoạch này thực hiện hai task này. Các task khác c
     - `tz="Asia/Ho_Chi_Minh"`, `batch_time="06:45"`, `digest_time="08:00"`;
     - `model_mode: Literal["shadow","active"]="shadow"`;
     - `llm_model="qwen2.5:7b"` (giá trị tạm; người dùng chốt sau S2);
-    - `pm_name_by_project: dict[str,str] = {}` (env JSON, ví dụ `{"DEMO":"Trần Bình"}`);
+    - `pm_name_by_project: dict[str,str] = {}` (env JSON, ví dụ `{"DEMO":"Thanh Trâm"}`);
     - `status_category_overrides: dict[str,str] = {}` (tên status → `new|indeterminate|done`);
     - `web_base_url="http://localhost:8000"`.
   - `get_settings() -> Settings` (lru_cache).

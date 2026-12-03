@@ -2,7 +2,7 @@
 
 > **Dự án**: Nghiên cứu Hệ thống Học máy Dự đoán Nguy cơ Trễ hạn và Định lượng Độ trọng yếu Tác vụ trong Quản trị Dự án Phần mềm  
 > **Cơ sở dữ liệu**: The Public Jira Dataset (Tập thí điểm Spring Framework: 69.154 issues, 1.781 links `Depend` trong `data/jira.duckdb`)  
-> **Mã nguồn thực thi**: [`track1_cpm.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/track1_cpm.py), [`track2_simulation.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/track2_simulation.py), [`track3_tgn.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/track3_tgn.py), [`track4_ranker.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/track4_ranker.py), [`track5_hybrid_meta.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/track5_hybrid_meta.py), [`data/build_criticality_ground_truth.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/data/build_criticality_ground_truth.py), [`evaluation_harness_criticality.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/evaluation_harness_criticality.py)
+> **Mã nguồn thực thi**: [`track1_cpm.py`](../track1_cpm.py), [`track2_simulation.py`](../track2_simulation.py), [`track3_tgn.py`](../track3_tgn.py), [`track4_ranker.py`](../track4_ranker.py), [`track5_hybrid_meta.py`](../track5_hybrid_meta.py), [`data/build_criticality_ground_truth.py`](../data/build_criticality_ground_truth.py), [`evaluation_harness_criticality.py`](../evaluation_harness_criticality.py)
 
 ---
 
@@ -115,18 +115,18 @@ Delta_D_u = max( 0, Ngày kết thúc dự án thực tế - Ngày kết thúc d
                                   └─────────────────────────────┘
 ```
 
-- **Track 1: Topological DAG & CPM Specialist** ([`track1_cpm.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/track1_cpm.py)): Tiếp cận tất định hình học. Tính toán S_u, chuẩn hóa SlackScore_u = e^(-S_u / 14) và bổ sung áp lực lịch biểu tiên nghiệm tại thời điểm tạo (T_0): Hệ số nén thời gian SCF = PlannedDuration / HistoricalCycleTime.
-- **Track 2: Cascading Monte Carlo Specialist** ([`track2_simulation.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/track2_simulation.py)): Tiếp cận ngẫu nhiên. Huấn luyện mô hình Phân tích Sinh tồn (Survival AFT Log-Logistic), chạy N=300 vòng mô phỏng Monte Carlo để đo lường xác suất lan truyền trễ dọc các mắt xích DAG.
-- **Track 3: Temporal Graph Network (TGN) Specialist** ([`track3_tgn.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/track3_tgn.py)): Tiếp cận học sâu trên đồ thị động liên tục. Bộ nhớ node liên tục (GRU 128 chiều) kết hợp Temporal Graph Attention nắm bắt tương tác cộng tác thực thời và nhịp độ issue.
-- **Track 4: Learning-to-Rank LGBMRanker Specialist** ([`track4_ranker.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/track4_ranker.py)): Tối ưu hóa trực tiếp hàm mục tiêu thứ bậc LambdaRank (NDCG@10) trên 67 đặc trưng bảng và văn bản NLP SVD.
-- **Track 5: Hybrid Stacking Meta-Ranker** ([`track5_hybrid_meta.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/track5_hybrid_meta.py)): Học trọng số kết hợp tối ưu không âm (Non-Negative Least Squares - NNLS) trên tập Validation:
+- **Track 1: Topological DAG & CPM Specialist** ([`track1_cpm.py`](../track1_cpm.py)): Tiếp cận tất định hình học. Tính toán S_u, chuẩn hóa SlackScore_u = e^(-S_u / 14) và bổ sung áp lực lịch biểu tiên nghiệm tại thời điểm tạo (T_0): Hệ số nén thời gian SCF = PlannedDuration / HistoricalCycleTime.
+- **Track 2: Cascading Monte Carlo Specialist** ([`track2_simulation.py`](../track2_simulation.py)): Tiếp cận ngẫu nhiên. Huấn luyện mô hình Phân tích Sinh tồn (Survival AFT Log-Logistic), chạy N=300 vòng mô phỏng Monte Carlo để đo lường xác suất lan truyền trễ dọc các mắt xích DAG.
+- **Track 3: Temporal Graph Network (TGN) Specialist** ([`track3_tgn.py`](../track3_tgn.py)): Tiếp cận học sâu trên đồ thị động liên tục. Bộ nhớ node liên tục (GRU 128 chiều) kết hợp Temporal Graph Attention nắm bắt tương tác cộng tác thực thời và nhịp độ issue.
+- **Track 4: Learning-to-Rank LGBMRanker Specialist** ([`track4_ranker.py`](../track4_ranker.py)): Tối ưu hóa trực tiếp hàm mục tiêu thứ bậc LambdaRank (NDCG@10) trên 67 đặc trưng bảng và văn bản NLP SVD.
+- **Track 5: Hybrid Stacking Meta-Ranker** ([`track5_hybrid_meta.py`](../track5_hybrid_meta.py)): Học trọng số kết hợp tối ưu không âm (Non-Negative Least Squares - NNLS) trên tập Validation:
   Điểm dự đoán Hybrid = 0.6913 * TGN + 0.1730 * CPM + 0.1082 * Monte_Carlo + 0.0274 * LGBMRanker
 
 ---
 
 ### 1.4. Bảng Đối Đầu Hiệu Năng Thực Nghiệm (Out-of-Time Test Set)
 
-Kiểm định mù trên **10.374 issues thuộc Spring Framework** (giai đoạn kiểm thử đóng băng 2017 – 2021) từ [`evaluation_harness_criticality.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/evaluation_harness_criticality.py):
+Kiểm định mù trên **10.374 issues thuộc Spring Framework** (giai đoạn kiểm thử đóng băng 2017 – 2021) từ [`evaluation_harness_criticality.py`](../evaluation_harness_criticality.py):
 
 | Hạng | Giải pháp / Mô hình | NDCG@10 (Global) | NDCG@10 (Grouped) | Precision@Top-5% (Cảnh báo P0 đúng) | Recall@Top-5% (Bắt trúng P0) | Spearman Rank rho | PR-AUC (P0 Alert) | ROC-AUC | Trạng thái Mục tiêu |
 | :---: | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -140,7 +140,7 @@ Kiểm định mù trên **10.374 issues thuộc Spring Framework** (giai đoạ
 
 ### 1.5. Phân Tích Thuộc Tính Chi Phối qua SHAP Values
 
-Phân tích giá trị giải thích mô hình (SHAP values) trích xuất từ [`experiments/track4_shap_top10.json`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/experiments/track4_shap_top10.json):
+Phân tích giá trị giải thích mô hình (SHAP values) trích xuất từ [`experiments/track4_shap_top10.json`](../experiments/track4_shap_top10.json):
 1. `priority_norm` (Mean |SHAP| = 0.1089): Mức độ khẩn cấp cam kết ban đầu.
 2. `story_points` (Mean |SHAP| = 0.0626): Quy mô độ phức tạp kỹ thuật.
 3. `active_per_completed` (Mean |SHAP| = 0.0282): Tỷ số tải công việc của kỹ sư phụ trách.
@@ -159,7 +159,7 @@ Phân tích giá trị giải thích mô hình (SHAP values) trích xuất từ 
 ### 2.1. Tại Sao Không Dùng Trường `Priority` Có Sẵn trong Jira?
 - Trường `Priority` trong Jira được điền hoàn toàn theo cảm quan chủ quan của người tạo thẻ (`reporter`), thiếu căn cứ toán học.
 - Đa phần các ticket đều được gắn nhãn `Major`, làm mất tính phân tách.
-- Do đó, để có một thang đo khách quan, đề tài xây dựng quy trình gán nhãn hồi cứu (**Post-Mortem Analysis**) độc lập cài đặt tại [`data/build_criticality_ground_truth.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/data/build_criticality_ground_truth.py).
+- Do đó, để có một thang đo khách quan, đề tài xây dựng quy trình gán nhãn hồi cứu (**Post-Mortem Analysis**) độc lập cài đặt tại [`data/build_criticality_ground_truth.py`](../data/build_criticality_ground_truth.py).
 
 ---
 

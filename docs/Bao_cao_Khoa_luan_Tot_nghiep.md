@@ -803,7 +803,7 @@ Thay vì tiếp cận theo hướng rời rạc với các mô hình đơn lẻ 
 
 Nghiên cứu sử dụng kho dữ liệu **The Public Jira Dataset** (Montgomery và cộng sự, *MSR 2022*), bao gồm **$2,685,911$ tác vụ**, **$31,784,341$ bản ghi nhật ký thay đổi (`issue_changelogs`)**, **$8,850,755$ bình luận kỹ thuật (`issue_comments`)** và luồng **$19,659,049$ sự kiện đồ thị động** từ **16 hệ sinh thái phần mềm toàn cầu** (`Apache`, `Mojang`, `Spring`, `MongoDB`, `RedHat`, `Qt`, `JFrog`...).
 
-Dữ liệu được tổ chức lưu trữ và truy vấn hiệu năng cao thông qua cơ sở dữ liệu phân tích DuckDB ([`data/jira.duckdb`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/data/jira.duckdb)). Để đánh giá khách quan khả năng tổng quát hóa trong môi trường công nghiệp, nghiên cứu thiết lập giao thức phân chia thời gian tuyệt đối (**Strict Chronological Split**) thành 3 tập dữ liệu bất biến:
+Dữ liệu được tổ chức lưu trữ và truy vấn hiệu năng cao thông qua cơ sở dữ liệu phân tích DuckDB ([`data/jira.duckdb`](../data/jira.duckdb)). Để đánh giá khách quan khả năng tổng quát hóa trong môi trường công nghiệp, nghiên cứu thiết lập giao thức phân chia thời gian tuyệt đối (**Strict Chronological Split**) thành 3 tập dữ liệu bất biến:
 - **Tập Huấn luyện (Train Set)**: Gồm **$1,615,472$ tác vụ** (giai đoạn 1998 – 2019, chiếm $70\%$), dùng để trích xuất đặc trưng và huấn luyện mô hình.
 - **Tập Tinh chỉnh (Validation Set)**: Gồm **$346,172$ tác vụ** (giai đoạn 2019 – 2020, chiếm $15\%$), dùng để quét siêu tham số và ngưỡng tối ưu.
 - **Tập Kiểm thử Ngoại suy Thời gian (Out-of-Time Test Set)**: Gồm **$346,174$ tác vụ** (giai đoạn 2020 – 2022, chiếm $15\%$), dùng để kiểm định độc lập cuối cùng.
@@ -897,7 +897,7 @@ Thông qua thuật toán kiểm toán Hệ số Phóng đại Phương sai (**Va
 
 ### 3.2.4. Tổng quan kiến trúc mô hình TGN đa nhiệm (Unified Dual-Head TGN Overview)
 
-Nhằm tối ưu hóa hiệu năng tính toán và tạo ra sự tương hỗ tri thức (Knowledge Transfer) giữa hai bài toán, đề tài xây dựng kiến trúc **Unified Dual-Head TGN** ([`src/early_risk_detection/criticality/dual_head.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/criticality/dual_head.py)). Mô hình bao gồm 3 khối chức năng chính: **Xương sống Bộ nhớ Đồ thị dùng chung**, **Bộ mã hóa Đặc trưng Hợp nhất**, và **Hai Nhánh Dự báo Chuyên biệt**.
+Nhằm tối ưu hóa hiệu năng tính toán và tạo ra sự tương hỗ tri thức (Knowledge Transfer) giữa hai bài toán, đề tài xây dựng kiến trúc **Unified Dual-Head TGN** ([`src/early_risk_detection/criticality/dual_head.py`](../src/early_risk_detection/criticality/dual_head.py)). Mô hình bao gồm 3 khối chức năng chính: **Xương sống Bộ nhớ Đồ thị dùng chung**, **Bộ mã hóa Đặc trưng Hợp nhất**, và **Hai Nhánh Dự báo Chuyên biệt**.
 
 ```mermaid
 flowchart TD

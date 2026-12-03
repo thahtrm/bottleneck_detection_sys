@@ -2,11 +2,11 @@
 
 > [!IMPORTANT]
 > **Thông tin Thực nghiệm & Quy mô Khảo sát**:
-> - **Cơ sở dữ liệu**: Toàn bộ kho dữ liệu Jira ([`data/jira.duckdb`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/data/jira.duckdb)) gồm **2,685,911 issues** trên **16 hệ sinh thái phần mềm lớn**.
-> - **Tập kiểm thử độc lập (Out-of-Time Test Set)**: [`data/test.parquet`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/data/test.parquet) gồm **346,174 issues** mới nhất theo trình tự thời gian nghiêm ngặt (**Zero Temporal Data Leakage**).
-> - **Mã nguồn thực thi**: [`pre_triage_filter.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/pre_triage_filter.py), [`evaluate_all_solutions.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/evaluate_all_solutions.py).
-> - **Tệp dữ liệu kết quả thực nghiệm**: [`experiments/pre_triage/pre_triage_summary.json`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/experiments/pre_triage/pre_triage_summary.json), [`experiments/solutions_benchmark.json`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/experiments/solutions_benchmark.json).
-> - **Biểu đồ phân tích độ phân giải 300 DPI**: [`figures/pre_triage_tradeoff.png`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/figures/pre_triage_tradeoff.png), [`figures/solutions_comparison.png`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/figures/solutions_comparison.png).
+> - **Cơ sở dữ liệu**: Toàn bộ kho dữ liệu Jira ([`data/jira.duckdb`](../data/jira.duckdb)) gồm **2,685,911 issues** trên **16 hệ sinh thái phần mềm lớn**.
+> - **Tập kiểm thử độc lập (Out-of-Time Test Set)**: [`data/test.parquet`](../data/test.parquet) gồm **346,174 issues** mới nhất theo trình tự thời gian nghiêm ngặt (**Zero Temporal Data Leakage**).
+> - **Mã nguồn thực thi**: [`pre_triage_filter.py`](../pre_triage_filter.py), [`evaluate_all_solutions.py`](../evaluate_all_solutions.py).
+> - **Tệp dữ liệu kết quả thực nghiệm**: [`experiments/pre_triage/pre_triage_summary.json`](../experiments/pre_triage/pre_triage_summary.json), [`experiments/solutions_benchmark.json`](../experiments/solutions_benchmark.json).
+> - **Biểu đồ phân tích độ phân giải 300 DPI**: [`figures/pre_triage_tradeoff.png`](../figures/pre_triage_tradeoff.png), [`figures/solutions_comparison.png`](../figures/solutions_comparison.png).
 
 ---
 
@@ -116,7 +116,7 @@ Trong đó $P_{\text{delay}}(i)$ được tính từ mô hình cốt lõi **CatB
 
 ## 4. BẢNG THỰC NGHIỆM ĐÁNH GIÁ TOÀN DIỆN
 
-### 4.1. Hiệu Năng Chi Tiết Cổng Sàng Lọc Task Ảo ([`pre_triage_summary.json`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/experiments/pre_triage/pre_triage_summary.json))
+### 4.1. Hiệu Năng Chi Tiết Cổng Sàng Lọc Task Ảo ([`pre_triage_summary.json`](../experiments/pre_triage/pre_triage_summary.json))
 
 Khảo sát quét ngưỡng quyết định trên toàn bộ $346,174$ issues của tập Test:
 
@@ -153,7 +153,7 @@ Khi áp dụng Cổng lọc để làm sạch dữ liệu trước khi chạy m�
 
 ### 4.3. Hiệu Năng Trên Toàn Bộ Dữ Liệu Test (Immutable All-Issue Benchmark)
 
-Đánh giá thông qua [`evaluation_harness.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/evaluation_harness.py) trên toàn bộ $346,174$ issues tập Test với ngưỡng tối ưu quét trên tập Val ($T^* = 0.46$):
+Đánh giá thông qua [`evaluation_harness.py`](../evaluation_harness.py) trên toàn bộ $346,174$ issues tập Test với ngưỡng tối ưu quét trên tập Val ($T^* = 0.46$):
 
 | Chỉ Số Đánh Giá | Baseline Static $T_0$ (Track 3b) | Pre-Triage Filter (Track 5) | Mức Độ Cải Thiện |
 | :--- | :---: | :---: | :---: |
@@ -175,7 +175,7 @@ Khi áp dụng Cổng lọc để làm sạch dữ liệu trước khi chạy m�
 Một câu hỏi cốt lõi đặt ra là: **Tại sao tại thời điểm $T_0$, Precision không thể vượt qua mức ~50% nếu bắt buộc phải duy trì $\text{Recall} \ge 80\%$?**
 
 ### Phân rã 98,282 False Positives của Mô hình Cốt lõi
-Phân tích nhật ký vòng đời trích xuất từ [`pre_triage_summary.json`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/experiments/pre_triage/pre_triage_summary.json) hé lộ cơ cấu 2 nhóm của FP tại $T_0$:
+Phân tích nhật ký vòng đời trích xuất từ [`pre_triage_summary.json`](../experiments/pre_triage/pre_triage_summary.json) hé lộ cơ cấu 2 nhóm của FP tại $T_0$:
 
 $$\text{FP}_{\text{total}} = \underbrace{\text{FP}_{\text{Non-Work}}}_{36,330 \text{ issues } (37.0\%)} + \underbrace{\text{FP}_{\text{Fast-Done}}}_{61,952 \text{ issues } (63.0\%)}$$
 

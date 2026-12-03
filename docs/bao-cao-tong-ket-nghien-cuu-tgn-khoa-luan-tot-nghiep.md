@@ -21,14 +21,14 @@ Toàn bộ lịch sử hoạt động trên Jira được biểu diễn dưới 
 
 $$\mathcal{G} = (\mathcal{V}, \mathcal{E}), \quad \mathcal{E} = \{e_k = (u_k, v_k, p_k, t_k, \mathbf{x}_k)\}_{k=1}^M$$
 
-với chuỗi timestamp tăng dần $t_1 \le t_2 \le \dots \le t_M$. Trong thiết kế [`TGNMemory`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/criticality/memory.py#L27-L99) của khóa luận:
+với chuỗi timestamp tăng dần $t_1 \le t_2 \le \dots \le t_M$. Trong thiết kế [`TGNMemory`](../src/early_risk_detection/criticality/memory.py#L27-L99) của khóa luận:
 
 - **Tập hợp các node ($\mathcal{V}$, với $N = 3,451,575$ nodes)**: Bao gồm $2,685,911$ **issue nodes** và $765,664$ **context/value nodes** đại diện cho người dùng (`user`), dự án (`project`), trạng thái (`status`), và mức độ ưu tiên (`priority`).
 - **Luồng sự kiện ($\mathcal{E}$)**: Mỗi event $e_k$ tại thời điểm $t_k$ cập nhật đồng thời 3 nodes: issue nguồn $u_k$, **counterpart node** $v_k$ (`user` nhận việc/bình luận, `status`/`priority` mới, hoặc `issue` được liên kết), và `project` node $p_k$.
 
 ### 1.2. Năm thành phần cốt lõi của TGN trong khóa luận
 
-Kiến trúc TGN được cài đặt tại [`src/early_risk_detection/criticality/memory.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/criticality/memory.py) và [`src/early_risk_detection/criticality/readout.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/criticality/readout.py) gồm 5 module hoạt động tuần tự:
+Kiến trúc TGN được cài đặt tại [`src/early_risk_detection/criticality/memory.py`](../src/early_risk_detection/criticality/memory.py) và [`src/early_risk_detection/criticality/readout.py`](../src/early_risk_detection/criticality/readout.py) gồm 5 module hoạt động tuần tự:
 
 ```mermaid
 flowchart LR
@@ -49,30 +49,30 @@ Khoảng thời gian trôi qua (tính bằng giờ) từ lần cập nhật gầ
 
 $$\Delta t_r = \max\left(0, \frac{t - t_r^{\text{last}}}{3600}\right)$$
 
-Giá trị $\Delta t_r$ được mã hóa qua 8 tần số hình học $\omega_k = 10^{-4k/7}$ (với $k = 0, 1, \dots, 7$) trong hàm [`TGNMemory.time_enc`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/criticality/memory.py#L45-L47):
+Giá trị $\Delta t_r$ được mã hóa qua 8 tần số hình học $\omega_k = 10^{-4k/7}$ (với $k = 0, 1, \dots, 7$) trong hàm [`TGNMemory.time_enc`](../src/early_risk_detection/criticality/memory.py#L45-L47):
 
 $$\Phi(\Delta t_r) = \left[\cos(\omega_0 \Delta t_r), \sin(\omega_0 \Delta t_r), \dots, \cos(\omega_7 \Delta t_r), \sin(\omega_7 \Delta t_r)\right] \in \mathbb{R}^{16}$$
 
 Các tần số trải theo thang logarit từ $10^0$ đến $10^{-4}\text{ giờ}^{-1}$ giúp mô hình nắm bắt cả các tương tác diễn ra liên tục trong vài phút/giờ lẫn khoảng thời gian issue bị tồn đọng hàng nghìn giờ.
 
 #### 3. Message Function
-Trong hàm [`TGNMemory.raw_messages`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/criticality/memory.py#L49-L70), mỗi event tạo ra 3 **messages** gửi tới 3 nodes nhận $r \in \{u, v, p\}$ bằng cách nối ($\text{Concat}$) vector đặc trưng sự kiện $x_{\text{dom}} \in \mathbb{R}^{16}$, vector mã hóa thời gian $\Phi(\Delta t_r) \in \mathbb{R}^{16}$, và trạng thái memory hiện tại của **counterpart node** $s_{\text{cpt}}(t^-) \in \mathbb{R}^{128}$:
+Trong hàm [`TGNMemory.raw_messages`](../src/early_risk_detection/criticality/memory.py#L49-L70), mỗi event tạo ra 3 **messages** gửi tới 3 nodes nhận $r \in \{u, v, p\}$ bằng cách nối ($\text{Concat}$) vector đặc trưng sự kiện $x_{\text{dom}} \in \mathbb{R}^{16}$, vector mã hóa thời gian $\Phi(\Delta t_r) \in \mathbb{R}^{16}$, và trạng thái memory hiện tại của **counterpart node** $s_{\text{cpt}}(t^-) \in \mathbb{R}^{128}$:
 
 $$m_r = \text{MLP}_{160 \to 128 \to 64}\left(\text{Concat}\left(x_{\text{dom}}, \Phi(\Delta t_r), s_{\text{cpt}}(t^-)\right)\right) \in \mathbb{R}^{64}$$
 
 Việc đưa trực tiếp memory của counterpart node $s_{\text{cpt}}(t^-)$ vào message giúp thông tin lan truyền qua đồ thị: chẳng hạn khi một developer đang quá tải nhận task hoặc bình luận vào dự án, trạng thái quá tải từ memory của developer đó sẽ truyền sang memory của project và issue.
 
 #### 4. Message Aggregator và Memory Updater (`GRUCell`)
-Dòng sự kiện được đưa vào GPU theo từng **chunk** ($C = 10,000$ events, tương ứng $30,000$ messages). Vì một node $u$ có thể nhận $K_u$ messages trong cùng một chunk, hàm [`TGNMemory.apply`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/criticality/memory.py#L72-L81) dùng hàm `index_add_` để tính trung bình cộng các messages (**Mean Aggregator**), sau đó cập nhật memory của node thông qua `GRUCell`:
+Dòng sự kiện được đưa vào GPU theo từng **chunk** ($C = 10,000$ events, tương ứng $30,000$ messages). Vì một node $u$ có thể nhận $K_u$ messages trong cùng một chunk, hàm [`TGNMemory.apply`](../src/early_risk_detection/criticality/memory.py#L72-L81) dùng hàm `index_add_` để tính trung bình cộng các messages (**Mean Aggregator**), sau đó cập nhật memory của node thông qua `GRUCell`:
 
 $$\bar{m}_u = \frac{1}{K_u} \sum_{j=1}^{K_u} m_{u,j}, \quad s_u(t) = \text{GRUCell}\left(\bar{m}_u, s_u(t^-)\right) \in \mathbb{R}^{128}$$
 
 #### 5. Zero-Leakage $T_0$ Snapshot và Embedding Module
-Tại đúng thời điểm issue $i$ vừa được tạo ($t = T_{0,i}$), bản thân issue node $i$ chưa có lịch sử hoạt động ($s_i(T_{0,i}^-) = \mathbf{0}$). Do đó, hàm [`snapshot_memory`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/criticality/memory.py#L129-L183) chụp lại (**snapshot**) trạng thái memory của các nodes lân cận có liên kết với issue $i$ ngay trước mốc $T_{0,i}$:
+Tại đúng thời điểm issue $i$ vừa được tạo ($t = T_{0,i}$), bản thân issue node $i$ chưa có lịch sử hoạt động ($s_i(T_{0,i}^-) = \mathbf{0}$). Do đó, hàm [`snapshot_memory`](../src/early_risk_detection/criticality/memory.py#L129-L183) chụp lại (**snapshot**) trạng thái memory của các nodes lân cận có liên kết với issue $i$ ngay trước mốc $T_{0,i}$:
 
 $$Z_i(T_0) = \text{Concat}\left(s_i(T_0^-), s_{\text{rep}}(T_0^-), s_{\text{ass}}(T_0^-), s_{\text{proj}}(T_0^-), a_i(T_0)\right) \in \mathbb{R}^{517}$$
 
-trong đó $s_{\text{rep}}, s_{\text{ass}}, s_{\text{proj}} \in \mathbb{R}^{128}$ lần lượt là memory vector của `reporter`, `assignee` tại $T_0$, và `project`; còn $a_i(T_0) \in \mathbb{R}^5$ là 5 đặc trưng phụ gồm $\ln(1 + \Delta t)$ của 4 nodes trên và $\ln(1 + n_{\text{rep}}^{\text{upd}})$. Tiếp theo, tầng chiếu trong [`Readout`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/criticality/readout.py#L39-L57) nén $Z_i(T_0)$ thành **dynamic embedding** $z_i(T_0) \in \mathbb{R}^{128}$:
+trong đó $s_{\text{rep}}, s_{\text{ass}}, s_{\text{proj}} \in \mathbb{R}^{128}$ lần lượt là memory vector của `reporter`, `assignee` tại $T_0$, và `project`; còn $a_i(T_0) \in \mathbb{R}^5$ là 5 đặc trưng phụ gồm $\ln(1 + \Delta t)$ của 4 nodes trên và $\ln(1 + n_{\text{rep}}^{\text{upd}})$. Tiếp theo, tầng chiếu trong [`Readout`](../src/early_risk_detection/criticality/readout.py#L39-L57) nén $Z_i(T_0)$ thành **dynamic embedding** $z_i(T_0) \in \mathbb{R}^{128}$:
 
 $$z_i(T_0) = \text{ReLU}\left(\text{LayerNorm}\left(W_z Z_i(T_0) + b_z\right)\right) \in \mathbb{R}^{128}$$
 
@@ -80,14 +80,14 @@ $$z_i(T_0) = \text{ReLU}\left(\text{LayerNorm}\left(W_z Z_i(T_0) + b_z\right)\ri
 
 ## PHẦN 2: QUY TRÌNH XỬ LÝ DỮ LIỆU ĐỂ ĐƯA VÀO HUẤN LUYỆN
 
-Quy trình xử lý dữ liệu được xây dựng trong [`training/criticality/build_dataset.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/training/criticality/build_dataset.py) và [`training/criticality/build_events.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/training/criticality/build_events.py), tuân thủ nghiêm ngặt nguyên tắc **Zero Temporal Data Leakage** trên toàn bộ $2,685,911$ issues của 16 Jira instances.
+Quy trình xử lý dữ liệu được xây dựng trong [`training/criticality/build_dataset.py`](../training/criticality/build_dataset.py) và [`training/criticality/build_events.py`](../training/criticality/build_events.py), tuân thủ nghiêm ngặt nguyên tắc **Zero Temporal Data Leakage** trên toàn bộ $2,685,911$ issues của 16 Jira instances.
 
 ### 2.1. Lọc dữ liệu và Khôi phục thuộc tính tại thời điểm tạo ($T_0$ Reconstruction)
 
 - **Lọc bản ghi hợp lệ (`VALID_FILTER`)**: Từ cơ sở dữ liệu `data/jira.duckdb`, giữ lại các issues có `created_ts > 2000-01-01` và `resolved_ts IS NULL OR resolved_ts >= created_ts`, thu được **$2,685,911$ issues** được sắp xếp cố định theo `(created_ts, instance, issue_key)`.
-- **Khôi phục giá trị thuộc tính tại $T_0$ ([`load_issues_t0`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/features/t0.py#L32-L102))**: Bảng `issues` gốc chỉ lưu trạng thái cuối cùng sau khi issue đã đóng, trong khi thực tế có $11.13\%$ số issue bị đổi `priority`, $7.15\%$ bị đổi `issuetype`, và $36.19\%$ bị đổi `assignee` trong quá trình xử lý. Để tránh lấy nhầm thông tin tương lai, hệ thống truy vấn giá trị `from_value` ở bản ghi `issue_changelogs` đầu tiên của từng trường (sử dụng `arg_min(from_value, (created_ts, from_value))` có tie-breaker cố định) để khôi phục đúng `priority_t0`, `issuetype_t0`, và `assignee_t0` lúc mới tạo.
+- **Khôi phục giá trị thuộc tính tại $T_0$ ([`load_issues_t0`](../src/early_risk_detection/features/t0.py#L32-L102))**: Bảng `issues` gốc chỉ lưu trạng thái cuối cùng sau khi issue đã đóng, trong khi thực tế có $11.13\%$ số issue bị đổi `priority`, $7.15\%$ bị đổi `issuetype`, và $36.19\%$ bị đổi `assignee` trong quá trình xử lý. Để tránh lấy nhầm thông tin tương lai, hệ thống truy vấn giá trị `from_value` ở bản ghi `issue_changelogs` đầu tiên của từng trường (sử dụng `arg_min(from_value, (created_ts, from_value))` có tie-breaker cố định) để khôi phục đúng `priority_t0`, `issuetype_t0`, và `assignee_t0` lúc mới tạo.
 
-### 2.2. Xác định Timestamp thực tế cho Issue Links ([`load_timed_links`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/features/t0.py#L105-L124))
+### 2.2. Xác định Timestamp thực tế cho Issue Links ([`load_timed_links`](../src/early_risk_detection/features/t0.py#L105-L124))
 
 - Để biết chính xác một liên kết phụ thuộc (`Block`, `Depend`, ...) được tạo ra khi nào, hệ thống join bảng `issue_links` với bảng `issue_changelogs` (`field = 'Link'`) để lấy timestamp thực tế $t_{\text{link}}$ (khớp được **$91.4\%$** tổng số links).
 - Với $8.6\%$ số links không có lịch sử trong changelog, timestamp được gán an toàn bằng mốc cập nhật muộn nhất của hai đầu mút:
@@ -98,9 +98,9 @@ Cách xử lý này đảm bảo không có bất kỳ link tương lai nào b�
 
 ### 2.3. Xây dựng Nhãn Ground-Truth Criticality bằng Critical Path Method (CPM)
 
-Trong [`build_dataset.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/training/criticality/build_dataset.py#L51-L177), nhãn mức độ quan trọng thực tế $y_i \in [0, 1]$ được tính toán từ đồ thị phụ thuộc có hướng (DAG) gồm các cạnh `Block` và `Depend` của cả 16 instances ($112,826$ nodes có liên kết và $82,253$ edges sau khi đã loại bỏ 77 cạnh gây chu trình):
+Trong [`build_dataset.py`](../training/criticality/build_dataset.py#L51-L177), nhãn mức độ quan trọng thực tế $y_i \in [0, 1]$ được tính toán từ đồ thị phụ thuộc có hướng (DAG) gồm các cạnh `Block` và `Depend` của cả 16 instances ($112,826$ nodes có liên kết và $82,253$ edges sau khi đã loại bỏ 77 cạnh gây chu trình):
 
-1. **Tính các chỉ số CPM trên DAG ([`cpm_metrics`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/training/criticality/build_dataset.py#L75-L114))**: Trên từng thành phần liên thông, hệ thống tính 5 chỉ số cấu trúc:
+1. **Tính các chỉ số CPM trên DAG ([`cpm_metrics`](../training/criticality/build_dataset.py#L75-L114))**: Trên từng thành phần liên thông, hệ thống tính 5 chỉ số cấu trúc:
    - `marginal_delay` ($M_i$): Độ trễ biên trên đường găng (mức giảm thời gian hoàn thành dự án nếu issue $i$ trên đường găng có $\text{Slack}_i = 0$ không bị trễ);
    - `downstream_delay` ($C_i$): Độ trễ lan truyền xuống các issues phụ thuộc phía sau;
    - `slack_time` ($\text{Slack}_i$): Thời gian dự trữ cho phép trễ mà không ảnh hưởng toàn dự án;
@@ -118,7 +118,7 @@ $$R_i^{\text{non-blocker}} = 0.50\,\text{Prio}_i + 0.35\,S_i + 0.15\,\min\left(1
 
 3. **Chuẩn hóa phân vị (`ground_truth_criticality`) và Nhãn P0 (`is_critical_p0`)**: Điểm $R_i$ được quy đổi sang thứ hạng phần trăm (`rank(pct=True)`) $y_i \in [0, 1]$ trong từng tập dữ liệu; nhóm **Top 5%** issues có $y_i \ge 0.95$ được gán nhãn nhị phân $p_{0,i} = 1$ (`is_critical_p0 = 1`).
 
-### 2.4. Chia tập dữ liệu theo thời gian ([`chronological_split`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/features/t0.py#L140-L148))
+### 2.4. Chia tập dữ liệu theo thời gian ([`chronological_split`](../src/early_risk_detection/features/t0.py#L140-L148))
 
 Toàn bộ các issues đã giải quyết được chia theo thứ tự thời gian khởi tạo `created_ts` với tỷ lệ 70% / 15% / 15% (đồng thời giữ lại $182,671$ issues đang mở sau mốc cắt train trong event stream để cập nhật memory sát thực tế):
 
@@ -128,7 +128,7 @@ Toàn bộ các issues đã giải quyết được chia theo thứ tự thời 
 | **Validation** | $346,172$ | `2018-07-12` đến `2020-02-27` | $5.13\%$ | $2.76\%$ | Tuning siêu tham số bằng Optuna và Early Stopping |
 | **Out-of-Time Test** | $346,174$ | `2020-02-27` đến `2022-01-03` | $5.00\%$ ($17,311$ P0) | $1.90\%$ | Đánh giá kết quả cuối cùng (chỉ chạy một lần) |
 
-### 2.5. Xây dựng Event Stream cho TGN ([`build_event_stream`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/criticality/stream.py#L89-L191))
+### 2.5. Xây dựng Event Stream cho TGN ([`build_event_stream`](../src/early_risk_detection/criticality/stream.py#L89-L191))
 
 Hàm `build_event_stream` trích xuất và gộp 6 loại sự kiện từ DuckDB thành **$19,659,049$ events** sắp xếp tăng dần theo `(ts, u_id, kind, v_id, p_id)`. Dữ liệu được lưu dưới dạng 8 file `numpy.memmap` (`ts, u_id, v_id, p_id, kind, ltype, scat, blen`) chia làm **$1,966$ chunks** (mỗi chunk $10,000$ events) giúp đọc trực tiếp từ ổ cứng sang GPU với tốc độ cao mà không tốn RAM:
 
@@ -142,7 +142,7 @@ Hàm `build_event_stream` trích xuất và gộp 6 loại sự kiện từ Duck
 | `5` | `create` | `issues` (tạo bởi `reporter` tại $T_0$) | $2,685,911$ | $13.66\%$ | Event khởi tạo kết nối `issue`, `reporter` và `project` |
 | **Tổng** | **6 loại** | **16 Jira Instances** | **19,659,049** | **100%** | **Cập nhật trên $3,451,575$ memory nodes** |
 
-### 2.6. Trích xuất 119 Static & Workload Features tại $T_0$ ([`static_matrix`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/criticality/readout.py#L28-L36))
+### 2.6. Trích xuất 119 Static & Workload Features tại $T_0$ ([`static_matrix`](../src/early_risk_detection/criticality/readout.py#L28-L36))
 
 Bên cạnh vector nhúng động $z_i(T_0) \in \mathbb{R}^{128}$ từ TGN, mỗi issue tại thời điểm tạo được trích xuất thêm vector đặc trưng $x_{\text{static}} \in \mathbb{R}^{119}$ chỉ sử dụng dữ liệu **trước mốc $T_0$ ít nhất 1 giây** (`strictly-before T0`):
 
@@ -158,11 +158,11 @@ Bên cạnh vector nhúng động $z_i(T_0) \in \mathbb{R}^{128}$ từ TGN, mỗ
 
 ## PHẦN 3: CẤU HÌNH THAM SỐ VÀ QUY TRÌNH HUẤN LUYỆN MÔ HÌNH TGN
 
-Mô hình TGN chính thức (`tgn_hybrid`, đóng gói tại [`bundles/criticality/manifest.json`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/bundles/criticality/manifest.json)) được huấn luyện qua 2 giai đoạn tuần tự trong [`train_tgn.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/training/criticality/train_tgn.py) và [`train_readout.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/training/criticality/train_readout.py):
+Mô hình TGN chính thức (`tgn_hybrid`, đóng gói tại [`bundles/criticality/manifest.json`](../bundles/criticality/manifest.json)) được huấn luyện qua 2 giai đoạn tuần tự trong [`train_tgn.py`](../training/criticality/train_tgn.py) và [`train_readout.py`](../training/criticality/train_readout.py):
 
 ### 3.1. Giai đoạn 1: Huấn luyện Tự giám sát TGN Memory (`train_tgn.py`)
 
-Module [`TGNMemory`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/criticality/memory.py#L27-L99) được huấn luyện bằng bài toán **Self-Supervised Temporal Link Prediction** trên $1,315$ chunks đầu tiên thuộc giai đoạn Train ($t \le \text{2018-07-12}$):
+Module [`TGNMemory`](../src/early_risk_detection/criticality/memory.py#L27-L99) được huấn luyện bằng bài toán **Self-Supervised Temporal Link Prediction** trên $1,315$ chunks đầu tiên thuộc giai đoạn Train ($t \le \text{2018-07-12}$):
 
 - **Cơ chế huấn luyện theo chunk**: Ở bước chunk $c$, các messages từ chunk $c - 1$ được tổng hợp và cập nhật qua `GRUCell` (có giữ gradient) để tạo ra memory mới. Sau đó, mạng `decoder` ($\text{MLP}_{256 \to 128 \to 1}$) dự đoán xác suất xuất hiện cạnh nối $f_{\text{dec}}(s_u, s_v)$ cho các cặp sự kiện thật $(u, v)$ trong chunk $c$ so với các cặp negative $(u, q)$ được lấy ngẫu nhiên bằng hàm mất mát Binary Cross-Entropy:
 
@@ -172,11 +172,11 @@ $$\mathcal{L}_{\text{link}} = -\frac{1}{N_c} \sum_{(u, v, q)} \left[ \ln \sigma\
 
 ### 3.2. Giai đoạn 2: Huấn luyện Ranking-Aware Readout Head (`train_readout.py`)
 
-Sau khi trích xuất memory snapshot $Z_i(T_0) \in \mathbb{R}^{517}$ cho toàn bộ $2,685,911$ issues, mạng [`Readout`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/criticality/readout.py#L39-L57) nối vector nhúng động $z_i(T_0) \in \mathbb{R}^{128}$ với $x_{\text{static}, i} \in \mathbb{R}^{119}$ thành vector $247$ chiều và đưa qua mạng MLP:
+Sau khi trích xuất memory snapshot $Z_i(T_0) \in \mathbb{R}^{517}$ cho toàn bộ $2,685,911$ issues, mạng [`Readout`](../src/early_risk_detection/criticality/readout.py#L39-L57) nối vector nhúng động $z_i(T_0) \in \mathbb{R}^{128}$ với $x_{\text{static}, i} \in \mathbb{R}^{119}$ thành vector $247$ chiều và đưa qua mạng MLP:
 
 $$h_i = \text{MLP}_{247 \to 128 \to 64}\left(\text{Concat}\left(z_i(T_0), x_{\text{static}, i}\right)\right), \quad \hat{y}_i = \sigma\left(w_{\text{out}}^\top h_i + b_{\text{out}}\right) \in (0, 1)$$
 
-Để tối ưu đồng thời độ chính xác ở nhóm đầu bảng **Top 5% P0** và thứ tự xếp hạng trên toàn tập dữ liệu, em sử dụng hàm mất mát kết hợp (**Hybrid Multi-Task Loss**) trong hàm [`hybrid_loss`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/training/criticality/train_readout.py#L47-L58):
+Để tối ưu đồng thời độ chính xác ở nhóm đầu bảng **Top 5% P0** và thứ tự xếp hạng trên toàn tập dữ liệu, em sử dụng hàm mất mát kết hợp (**Hybrid Multi-Task Loss**) trong hàm [`hybrid_loss`](../training/criticality/train_readout.py#L47-L58):
 
 $$\mathcal{L}_{\text{Total}} = \mathcal{L}_{\text{MSE}} + \lambda \cdot \mathcal{L}_{\text{Rank}} + w_{\text{aux}} \cdot \mathcal{L}_{\text{Aux}}$$
 
@@ -195,7 +195,7 @@ $$\mathcal{L}_{\text{Aux}} = \frac{1}{B} \sum_{k=1}^B \left[ \text{BCE}\left(\si
 
 ### 3.3. Bảng Cấu hình Siêu tham số Chính thức (`bundles/criticality`)
 
-Bộ siêu tham số tối ưu được tìm kiếm bằng Optuna (thuật toán TPE) trên tập Validation và lưu cố định trong [`bundles/criticality/manifest.json`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/bundles/criticality/manifest.json):
+Bộ siêu tham số tối ưu được tìm kiếm bằng Optuna (thuật toán TPE) trên tập Validation và lưu cố định trong [`bundles/criticality/manifest.json`](../bundles/criticality/manifest.json):
 
 | Thành phần | Tham số (Parameter) | Giá trị cấu hình | Giải thích vai trò kỹ thuật |
 | :--- | :--- | :---: | :--- |
@@ -221,7 +221,7 @@ Bộ siêu tham số tối ưu được tìm kiếm bằng Optuna (thuật toán
 
 ### 4.1. Kết quả Huấn luyện TGN Memory và Kiểm toán Zero Temporal Leakage
 
-Kết quả thực thi Giai đoạn 1 (lưu tại [`tgn_memory_report_lr5e-4_e2_s45.json`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/data/tgn_full/tgn_memory_report_lr5e-4_e2_s45.json)) cho thấy quá trình tiền huấn luyện tự giám sát trên dòng sự kiện hội tụ nhanh và ổn định:
+Kết quả thực thi Giai đoạn 1 (lưu tại [`tgn_memory_report_lr5e-4_e2_s45.json`](../data/tgn_full/tgn_memory_report_lr5e-4_e2_s45.json)) cho thấy quá trình tiền huấn luyện tự giám sát trên dòng sự kiện hội tụ nhanh và ổn định:
 
 - **Quá trình hội tụ khi train ($1,315$ chunks thuộc tập Train)**:
   - **Epoch 1**: Loss $\mathcal{L}_{\text{link}} = 1.1164$, chỉ số `Train Link AP` đạt **$0.7258$** (thời gian chạy: $11.7\text{ giây}$).
@@ -236,7 +236,7 @@ Kết quả thực thi Giai đoạn 1 (lưu tại [`tgn_memory_report_lr5e-4_e2_
 
 ### 4.2. Hiệu năng Tổng thể của Mô hình TGN trên Tập Validation và Out-of-Time Test
 
-Kết quả đánh giá chính thức của mô hình TGN (`JiraFull_tgn_hybrid`, ensemble 3 seeds `[45, 47, 49]`, lưu tại [`experiments/leaderboard_jira_full_v2.json`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/experiments/leaderboard_jira_full_v2.json) và [`bundles/criticality/manifest.json`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/bundles/criticality/manifest.json)):
+Kết quả đánh giá chính thức của mô hình TGN (`JiraFull_tgn_hybrid`, ensemble 3 seeds `[45, 47, 49]`, lưu tại [`experiments/leaderboard_jira_full_v2.json`](../experiments/leaderboard_jira_full_v2.json) và [`bundles/criticality/manifest.json`](../bundles/criticality/manifest.json)):
 
 | Chỉ số đánh giá (Metric) | Tập Validation ($346,172$ issues) | Tập Out-of-Time Test ($346,174$ issues) | Ý nghĩa thực tế trong quản lý dự án |
 | :--- | :---: | :---: | :--- |
@@ -251,7 +251,7 @@ Kết quả đánh giá chính thức của mô hình TGN (`JiraFull_tgn_hybrid`
 
 ### 4.3. Kết quả Đánh giá Chi tiết theo từng Jira Instance (Per-Instance Performance)
 
-Khi chạy suy luận thực tế qua [`CriticalityScorer`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/criticality/scorer.py), các issues được xếp hạng và gắn cờ cảnh báo Top 5% (`is_critical`) **riêng trong từng Jira instance**. Bảng dưới đây tổng hợp hiệu năng của TGN trên cả 16 instances trong tập **Out-of-Time Test ($346,174$ issues)**:
+Khi chạy suy luận thực tế qua [`CriticalityScorer`](../src/early_risk_detection/criticality/scorer.py), các issues được xếp hạng và gắn cờ cảnh báo Top 5% (`is_critical`) **riêng trong từng Jira instance**. Bảng dưới đây tổng hợp hiệu năng của TGN trên cả 16 instances trong tập **Out-of-Time Test ($346,174$ issues)**:
 
 | Jira Instance | Số mẫu Test ($N$) | Số lượng P0 thực tế | NDCG@10 (Global) | NDCG@10 (Grouped) | Precision @Top-5% | Recall @Top-5% | Spearman $\rho$ |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -285,7 +285,7 @@ Khi chạy suy luận thực tế qua [`CriticalityScorer`](file:///home/jiooum/
 
 Ở chế độ mặc định tại $T_0$ (`snapshot_memory`), ảnh chụp bộ nhớ của một `issue` được đóng băng ngay trước khi `issue` đó được tạo ra, dẫn đến vector bộ nhớ riêng của chính `issue` đó luôn bằng không ($s_i(T_0^-) = \mathbf{0}$, chỉ có $0.037\%$ mẫu khác không). Tuy nhiên, trong vận hành thực tế, quản lý dự án cần hệ thống **tự động đánh giá lại các `issue` đang mở mỗi khi dự án phát sinh sự kiện thay đổi** (có người bình luận, đổi `status`/`priority`, phân công lại `assignee`, hoặc gắn thêm liên kết phụ thuộc `Blocks`/`Depends`).
 
-Để giải quyết bài toán này mà vẫn bảo toàn nguyên tắc **Zero Temporal Leakage**, khóa luận cài đặt thêm thuật toán [`snapshot_memory_at_change`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/criticality/memory.py#L198-L265) và quy trình huấn luyện đa mốc [`train_project_change.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/training/criticality/train_project_change.py):
+Để giải quyết bài toán này mà vẫn bảo toàn nguyên tắc **Zero Temporal Leakage**, khóa luận cài đặt thêm thuật toán [`snapshot_memory_at_change`](../src/early_risk_detection/criticality/memory.py#L198-L265) và quy trình huấn luyện đa mốc [`train_project_change.py`](../training/criticality/train_project_change.py):
 1. **Chụp bộ nhớ 2 pha trong từng Chunk (`Two-Phase Sub-Chunk Splitting`)**: Với mỗi `issue` $i$ tại mốc cập nhật dự án $t_{\text{change}} \in [T_{0,i},\; T_{\text{resolved},i} - 1\text{s})$, hệ thống tách `chunk` chứa $t_{\text{change}}$ thành 2 pha:
    - **Pha 1 (`pre_mask`)**: Áp dụng toàn bộ các sự kiện đang mở ($\text{ts} \le t_{\text{change}}$ và `scat != 0`, loại trừ hoàn toàn sự kiện đóng `Done`/`Resolved`) vào `TGNMemory` và cập nhật động `assignee` hiện tại (`dynamic_assignee = True`) trước khi đọc snapshot $Z_i(t_{\text{change}})$.
    - **Pha 2 (`post_mask`)**: Áp dụng phần sự kiện còn lại của `chunk` sau khi đã chụp xong để bảo toàn lịch sử đầy đủ cho các `chunk` tiếp theo.
@@ -335,6 +335,6 @@ Khi chạy suy luận thực tế qua [`CriticalityScorer`](file:///home/jiooum/
 
 Toàn bộ pipeline suy luận của mô hình TGN đã được đóng gói thành 2 Model Bundles chuẩn trong package `early_risk_detection`:
 
-- **Model Bundle tại thời điểm khởi tạo $T_0$ ([`bundles/criticality`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/bundles/criticality/manifest.json))**: Chuyên biệt cho bài toán đánh giá ngay trước khi `issue` được tạo ($t = T_0^-$).
-- **Model Bundle cập nhật theo thời điểm dự án thay đổi ([`bundles/criticality_project_change`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/bundles/criticality_project_change/manifest.json))**: Đóng gói trọng số `tgn_memory.pt`, 3 trọng số readout đa mốc `readout_seed{45,47,49}.pt`, bộ chuẩn hóa `normalizers.npz` và cấu hình `project_change_mode: true` để chấm điểm tại bất kỳ thời điểm `as_of` nào khi dự án có sự kiện mới.
-- **Hiệu năng suy luận (Inference Speed)**: Class [`CriticalityScorer`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/criticality/scorer.py#L22-L138) và lệnh CLI `erd score criticality` cho phép replay toàn bộ dòng $19.66$ triệu sự kiện lịch sử để cập nhật memory (~8.2 giây cho một lượt quét toàn bộ sự kiện trên GPU RTX 4060 Ti) và xuất trực tiếp điểm `score`, thứ hạng `rank_in_instance`, và nhãn cảnh báo `is_critical` (Top 5%) để tích hợp vào ứng dụng quản lý dự án.
+- **Model Bundle tại thời điểm khởi tạo $T_0$ ([`bundles/criticality`](../bundles/criticality/manifest.json))**: Chuyên biệt cho bài toán đánh giá ngay trước khi `issue` được tạo ($t = T_0^-$).
+- **Model Bundle cập nhật theo thời điểm dự án thay đổi ([`bundles/criticality_project_change`](../bundles/criticality_project_change/manifest.json))**: Đóng gói trọng số `tgn_memory.pt`, 3 trọng số readout đa mốc `readout_seed{45,47,49}.pt`, bộ chuẩn hóa `normalizers.npz` và cấu hình `project_change_mode: true` để chấm điểm tại bất kỳ thời điểm `as_of` nào khi dự án có sự kiện mới.
+- **Hiệu năng suy luận (Inference Speed)**: Class [`CriticalityScorer`](../src/early_risk_detection/criticality/scorer.py#L22-L138) và lệnh CLI `erd score criticality` cho phép replay toàn bộ dòng $19.66$ triệu sự kiện lịch sử để cập nhật memory (~8.2 giây cho một lượt quét toàn bộ sự kiện trên GPU RTX 4060 Ti) và xuất trực tiếp điểm `score`, thứ hạng `rank_in_instance`, và nhãn cảnh báo `is_critical` (Top 5%) để tích hợp vào ứng dụng quản lý dự án.

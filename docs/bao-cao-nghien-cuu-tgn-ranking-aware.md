@@ -17,7 +17,7 @@ Trước đây, hệ thống phải kết hợp một tổ hợp Stacking Ensemb
 Trong nghiên cứu này, chúng tôi đã tiến hành:
 1. **Thiết lập TGN làm trục phát triển kiến trúc trung tâm**: Khai thác toàn vẹn cơ chế bộ nhớ nút liên tục (**Continuous-Time Node Memory**) với $69,154$ nút động và $372,553$ sự kiện quá khứ, loại bỏ hoàn toàn việc phụ thuộc vào các mô hình tabular rời rạc.
 2. **Đột phá về Hàm mục tiêu (Ranking-Aware Objective)**: Khắc phục triệt để hiện tượng sai số vi mô ở phân vị cao của Pointwise MSE bằng cách tích hợp **Hàm mất mát Thứ bậc Biên nhị phân (Bipartite Pairwise Margin Loss)** với lề an toàn $\gamma = 0.15$ và trọng số điều tiết $\lambda = 0.20$.
-3. **Thẩm định Bất biến trên Toàn bộ Tập Dữ liệu**: Chạy huấn luyện và đánh giá nghiêm ngặt qua [`evaluation_harness_criticality.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/evaluation_harness_criticality.py) trên cả tập **Validation ($10,373$ issues)** và **Out-of-Time Test ($10,374$ issues)** đóng băng từ 2017 đến 2021.
+3. **Thẩm định Bất biến trên Toàn bộ Tập Dữ liệu**: Chạy huấn luyện và đánh giá nghiêm ngặt qua [`evaluation_harness_criticality.py`](../evaluation_harness_criticality.py) trên cả tập **Validation ($10,373$ issues)** và **Out-of-Time Test ($10,374$ issues)** đóng băng từ 2017 đến 2021.
 
 ### KẾT QUẢ ĐỐI ĐẦU CHÍNH THỨC (LEADERBOARD RECORDS #37 & #38)
 
@@ -88,7 +88,7 @@ với tham số biên an toàn $\gamma = 0.15$ và trọng số điều tiết $
 
 ## 3. KIẾN TRÚC MÃ NGUỒN VÀ QUY TRÌNH THỰC THI
 
-Kiến trúc nâng cấp được tích hợp trực tiếp vào mã nguồn sản xuất tại [`track3_tgn.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/track3_tgn.py):
+Kiến trúc nâng cấp được tích hợp trực tiếp vào mã nguồn sản xuất tại [`track3_tgn.py`](../track3_tgn.py):
 
 ```
 track3_tgn.py Pipeline:

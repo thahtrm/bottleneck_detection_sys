@@ -12,13 +12,13 @@ Khi triển khai trên toàn bộ tập dữ liệu **The Public Jira Dataset** 
 2. **Tỷ lệ lớn các tác vụ ảo (Non-Work / Invalid Tasks)**: Khoảng $31.6\%$ đến hơn $40\%$ issues bị đóng nhanh không phải do hoàn thành lập trình mà do trùng lặp (`Duplicate`), không tái hiện được lỗi (`Cannot Reproduce`), hoặc từ chối xử lý (`Won't Fix`).
 3. **Dịch chuyển phân phối theo thời gian (Temporal Prior Shift)**: Tỷ lệ trễ hạn giảm từ $39.68\%$ trong giai đoạn Train (2001–2018) xuống còn $21.68\%$ trong giai đoạn Out-of-Time Test (2020–2022).
 
-Để giải quyết trọn vẹn 3 thách thức trên mà tuyệt đối không để rò rỉ dữ liệu tương lai (*Zero Temporal Data Leakage*), em đã nghiên cứu và xây dựng mô hình tổ hợp **`DelayRiskScorer`** (`delay_official_t0`, đóng gói tại [`bundles/delay`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/bundles/delay/manifest.json)), kết hợp phân loại nhị phân (`XGBoost 5-Fold`), phân tích sinh tồn (`XGBoost AFT` & `CatBoost SurvivalAft`) và cổng lọc sơ tuyển tác vụ ảo (`Pre-Triage Gate`).
+Để giải quyết trọn vẹn 3 thách thức trên mà tuyệt đối không để rò rỉ dữ liệu tương lai (*Zero Temporal Data Leakage*), em đã nghiên cứu và xây dựng mô hình tổ hợp **`DelayRiskScorer`** (`delay_official_t0`, đóng gói tại [`bundles/delay`](../bundles/delay/manifest.json)), kết hợp phân loại nhị phân (`XGBoost 5-Fold`), phân tích sinh tồn (`XGBoost AFT` & `CatBoost SurvivalAft`) và cổng lọc sơ tuyển tác vụ ảo (`Pre-Triage Gate`).
 
 ---
 
 ## PHẦN 1: KIẾN TRÚC TỔNG THỂ VÀ CÁC MODULE CỦA `DelayRiskScorer`
 
-Kiến trúc mô hình được cài đặt tại [`src/early_risk_detection/delay/`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/delay/scorer.py) gồm 7 module hoạt động tuần tự:
+Kiến trúc mô hình được cài đặt tại [`src/early_risk_detection/delay/`](../src/early_risk_detection/delay/scorer.py) gồm 7 module hoạt động tuần tự:
 
 ```mermaid
 flowchart LR
@@ -30,10 +30,10 @@ flowchart LR
     BLEND --> DEC
 ```
 
-### 1.1. Module 1: $O(N)$ Workload Simulation & $T_0$ Reconstruction ([`features.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/delay/features.py#L78-L266))
+### 1.1. Module 1: $O(N)$ Workload Simulation & $T_0$ Reconstruction ([`features.py`](../src/early_risk_detection/delay/features.py#L78-L266))
 - **Module này dùng để làm gì?**: Khôi phục đúng trạng thái ban đầu của issue lúc mới tạo ($T_0$) và mô phỏng chính xác tải công việc tức thời của từng developer (`assignee`), người tạo (`reporter`) và dự án (`project`) tại đúng giây $T_0$.
 - **Cơ chế hoạt động**:
-  - **Khôi phục thuộc tính tại $T_0$ ([`load_issues_t0`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/features/t0.py#L32-L102))**: Truy vấn ngược giá trị `from_value` của bản ghi `issue_changelogs` đầu tiên để lấy đúng `priority_t0`, `issuetype_t0`, `assignee_t0` lúc khởi tạo. Các đặc trưng liên kết (`num_links`, `blocks_count`, `depends_count`) chỉ đếm những liên kết có `link_ts <= T0`.
+  - **Khôi phục thuộc tính tại $T_0$ ([`load_issues_t0`](../src/early_risk_detection/features/t0.py#L32-L102))**: Truy vấn ngược giá trị `from_value` của bản ghi `issue_changelogs` đầu tiên để lấy đúng `priority_t0`, `issuetype_t0`, `assignee_t0` lúc khởi tạo. Các đặc trưng liên kết (`num_links`, `blocks_count`, `depends_count`) chỉ đếm những liên kết có `link_ts <= T0`.
   - **Mô phỏng dòng sự kiện $O(N)$ (`chronological_features`)**: Sắp xếp toàn bộ $4,993,729$ sự kiện tạo (`CREATE`) và đóng (`RESOLVE`) theo thời gian thực để cập nhật cuốn chiếu:
     - **Chỉ số tắc nghẽn tải làm việc (`assignee_wci`)** trên các task đang mở $\text{Active}(t)$ của developer:
 
@@ -43,10 +43,10 @@ $$\text{WCI}(t) = \sum_{j \in \text{Active}(t)} \frac{\text{SP}_j}{\max\left(1.0
 
 $$\text{SCF} = \frac{t_{\text{planned}}}{\max\left(1.0, \text{HistoricalCycleTime}_{\text{assignee}}\right)}$$
 
-### 1.2. Module 2: Tabular & Text Featurizer ([`DelayFeaturizer`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/delay/features.py#L444-L550) — $264$ features)
+### 1.2. Module 2: Tabular & Text Featurizer ([`DelayFeaturizer`](../src/early_risk_detection/delay/features.py#L444-L550) — $264$ features)
 - **Module này dùng để làm gì?**: Chuyển đổi thuộc tính thô, chỉ số tải công việc và văn bản tiêu đề `summary` thành ma trận **$264$ đặc trưng số học (`float32`)** nhất quán giữa huấn luyện và suy luận.
 - **Cơ chế hoạt động**:
-  - **Text Embedding Features ([`TextRiskFeatures`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/delay/features.py#L270-L306))**: Giảm chiều vector nhúng 768 chiều (`nomic-embed-text`) xuống 16 chiều bằng `TruncatedSVD(16)` (`text_svd_0..15`) và trích xuất xác suất rủi ro ngữ nghĩa `semantic_delay_risk` bằng `SGDClassifier(loss="log_loss")`.
+  - **Text Embedding Features ([`TextRiskFeatures`](../src/early_risk_detection/delay/features.py#L270-L306))**: Giảm chiều vector nhúng 768 chiều (`nomic-embed-text`) xuống 16 chiều bằng `TruncatedSVD(16)` (`text_svd_0..15`) và trích xuất xác suất rủi ro ngữ nghĩa `semantic_delay_risk` bằng `SGDClassifier(loss="log_loss")`.
   - **TF-IDF + SVD Summary**: Trích xuất 40 đặc trưng `TF-IDF (1,2)-grams` kết hợp 8 chiều `TruncatedSVD(8)` trên văn bản `summary`.
   - **Kỹ nghệ đặc trưng bảng (`row_features` + Encodings)**: Tạo các tỷ số quá tải (`active_per_completed`), thời gian dự kiến giải phóng hàng đợi (`queue_clearing_estimate`), tương tác phi tuyến (`wci_x_scf`, `pressure_index`), vận tốc trễ hạn 90 ngày (`delay_velocity`), `One-Hot Encoding` (top-16) và `Out-of-Fold Smoothed Target Encoding` ($\text{smoothing} = 20.0$) cho 7 trường phân loại.
 
@@ -61,7 +61,7 @@ $$w_i = \exp(\alpha_{\text{recency}} \cdot \hat{t}_i), \quad \alpha_{\text{recen
 
 $$\ln(T_i) = \mu(x_i) + \sigma \cdot \epsilon_i, \quad \epsilon_i \sim \mathcal{N}(0, 1), \quad \sigma = 0.80$$
 
-     Từ giá trị dự đoán $\mu(x_i) = \ln(\hat{T}_i)$, xác suất issue vượt quá thời hạn kế hoạch $t_{\text{planned}, i}$ được tính qua hàm phân phối tích lũy chuẩn $\Phi$ trong [`survival_delay_prob`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/delay/survival.py#L9-L25):
+     Từ giá trị dự đoán $\mu(x_i) = \ln(\hat{T}_i)$, xác suất issue vượt quá thời hạn kế hoạch $t_{\text{planned}, i}$ được tính qua hàm phân phối tích lũy chuẩn $\Phi$ trong [`survival_delay_prob`](../src/early_risk_detection/delay/survival.py#L9-L25):
 
 $$p_{\text{aft}, i} = P(T_i > t_{\text{planned}, i}) = \Phi\left(-\frac{\ln(t_{\text{planned}, i}) - \ln(\hat{T}_i)}{\sigma}\right)$$
 
@@ -70,9 +70,9 @@ $$p_{\text{aft}, i} = P(T_i > t_{\text{planned}, i}) = \Phi\left(-\frac{\ln(t_{\
 
 ### 1.4. Module 4: Competing-Risks CatBoost AFT (`cbs_cr` — Dự báo thời lượng hoàn thành)
 - **Module này dùng để làm gì?**: Dự đoán trực tiếp **số ngày thực tế cần để hoàn thành issue (`predicted_duration_days`)** mà không bị làm sai lệch bởi các issue đóng nhanh do trùng lặp hoặc hủy bỏ.
-- **Cơ chế hoạt động**: Huấn luyện mô hình `CatBoost SurvivalAft` (`dist=Logistic, scale=0.6`) theo cơ chế **Cause-Specific Competing Risks** ([`build_catboost_target`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/training/delay/train_catboost_survival.py#L40-L59)): toàn bộ $654,084$ issues thuộc nhóm đang mở hoặc đóng do `Duplicate`/`Invalid`/`Won't Fix` được đặt trạng thái kiểm duyệt phải ($y_{\text{upper}} = -1$), giúp mô hình ước lượng chính xác thời gian xử lý kỹ thuật thuần túy $\hat{T}_{\text{delivery}} = \exp(\hat{\mu}_{\text{cr}}(x_i))$.
+- **Cơ chế hoạt động**: Huấn luyện mô hình `CatBoost SurvivalAft` (`dist=Logistic, scale=0.6`) theo cơ chế **Cause-Specific Competing Risks** ([`build_catboost_target`](../training/delay/train_catboost_survival.py#L40-L59)): toàn bộ $654,084$ issues thuộc nhóm đang mở hoặc đóng do `Duplicate`/`Invalid`/`Won't Fix` được đặt trạng thái kiểm duyệt phải ($y_{\text{upper}} = -1$), giúp mô hình ước lượng chính xác thời gian xử lý kỹ thuật thuần túy $\hat{T}_{\text{delivery}} = \exp(\hat{\mu}_{\text{cr}}(x_i))$.
 
-### 1.5. Module 5: Monotone Piecewise-Linear Blend ([`blend`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/delay/survival.py#L28-L34))
+### 1.5. Module 5: Monotone Piecewise-Linear Blend ([`blend`](../src/early_risk_detection/delay/survival.py#L28-L34))
 - **Module này dùng để làm gì?**: Pha trộn 4 đầu ra xác suất từ Module 3 và hiệu chuẩn (calibrate) về thang xác suất thực tế $p_{\text{raw}} \in (0, 1)$.
 - **Cơ chế hoạt động**: Tính tổ hợp tuyến tính có trọng số:
 
@@ -80,16 +80,16 @@ $$s_i = 0.45\,p_{\text{xgb}, i} + 0.30\,p_{\text{aft}, i} + 0.15\,p_{\text{cbs},
 
 Sau đó ánh xạ đơn điệu $s_i \mapsto p_{\text{raw}, i}$ qua hàm nội suy tuyến tính từng khúc với các điểm nút `knots_x = [0.0, 0.325, 0.435, 1.0]` và `knots_y = [0.0, 0.46, 0.4699, 0.95]`.
 
-### 1.6. Module 6: Pre-Triage Gate ([`gate.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/delay/gate.py))
+### 1.6. Module 6: Pre-Triage Gate ([`gate.py`](../src/early_risk_detection/delay/gate.py))
 - **Module này dùng để làm gì?**: Nhận diện ngay tại $T_0$ những issue có khả năng rất cao là **báo cáo trùng lặp ngữ nghĩa (`Duplicate`) hoặc tác vụ ảo bị đóng sớm trong 7 ngày đầu** (`early_non_work`), nhằm ngăn chặn cảnh báo giả (*False Positives*).
 - **Cơ chế hoạt động**: Trích xuất thêm 10 đặc trưng nhân quả tại $T_0$:
-  - **6 đặc trưng `Causal Non-Work Rates` ([`causal_nonwork_features`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/delay/gate.py#L49-L68))**: Tỷ lệ đóng non-work trong 90 ngày trước $T_0$ (có làm trơn Laplace $\text{smoothing} = 5.0$) của `project`, `(project, issuetype_t0)`, `reporter`, `assignee_t0`, `instance`, và logarit tổng số lượng issues đã đóng của project trong 90 ngày.
-  - **4 đặc trưng `Semantic k-NN` trên GPU ([`semantic_knn_features`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/delay/gate.py#L72-L165))**: Tính độ tương đồng cosine giữa vector embedding 768 chiều của issue mới với:
+  - **6 đặc trưng `Causal Non-Work Rates` ([`causal_nonwork_features`](../src/early_risk_detection/delay/gate.py#L49-L68))**: Tỷ lệ đóng non-work trong 90 ngày trước $T_0$ (có làm trơn Laplace $\text{smoothing} = 5.0$) của `project`, `(project, issuetype_t0)`, `reporter`, `assignee_t0`, `instance`, và logarit tổng số lượng issues đã đóng của project trong 90 ngày.
+  - **4 đặc trưng `Semantic k-NN` trên GPU ([`semantic_knn_features`](../src/early_risk_detection/delay/gate.py#L72-L165))**: Tính độ tương đồng cosine giữa vector embedding 768 chiều của issue mới với:
     1. Tối đa $256$ issues cùng project được tạo trước $T_0$ và vẫn đang mở tại $T_0$ (`max_sim_active`, `n_similar_active` với ngưỡng $\ge 0.90$);
     2. Tối đa $4,096$ issues cùng project vừa đóng trước $T_0$ (`max_sim_resolved` và tỷ lệ non-work trung bình có trọng số của $k = 10$ láng giềng gần nhất `knn_nonwork_rate`).
   - Mô hình `early_nonwork.ubj` (XGBoost trên $264 + 10 = 274$ đặc trưng) dự đoán xác suất $p_{\text{early}, i}$.
 
-### 1.7. Module 7: Gated Decision & Alerting ([`DelayRiskScorer.score`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/delay/scorer.py#L75-L136))
+### 1.7. Module 7: Gated Decision & Alerting ([`DelayRiskScorer.score`](../src/early_risk_detection/delay/scorer.py#L75-L136))
 - **Module này dùng để làm gì?**: Giảm chấn xác suất của các tác vụ ảo bị cổng Pre-Triage phát hiện và so sánh với ngưỡng quyết định tối ưu để xuất cảnh báo `is_at_risk`.
 - **Cơ chế hoạt động**: Nếu $p_{\text{early}, i} \ge 0.80$ (cờ `gated = True`), xác suất rủi ro được nhân hệ số giảm chấn $\text{damp} = 0.20$:
 
@@ -101,10 +101,10 @@ Cuối cùng, issue được gắn nhãn cảnh báo trễ hạn `is_at_risk = T
 
 ## PHẦN 2: QUY TRÌNH XỬ LÝ DỮ LIỆU VÀ ĐỊNH NGHĨA NHÃN
 
-Quy trình chuẩn bị dữ liệu được thực thi trong [`training/delay/build_dataset.py`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/training/delay/build_dataset.py) trên toàn bộ $2,685,911$ issues của 16 Jira instances:
+Quy trình chuẩn bị dữ liệu được thực thi trong [`training/delay/build_dataset.py`](../training/delay/build_dataset.py) trên toàn bộ $2,685,911$ issues của 16 Jira instances:
 
 ### 2.1. Định nghĩa Thời hạn Kế hoạch (SLA) và Nhãn Trễ hạn (`is_delayed`)
-- **Thời hạn cam kết theo SLA ([`planned_duration`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/delay/features.py#L35-L44))**: Được xác định dựa trên mức độ ưu tiên chuẩn hóa (`priority_norm`), loại công việc (`issuetype`) và chủ đề (`theme`):
+- **Thời hạn cam kết theo SLA ([`planned_duration`](../src/early_risk_detection/delay/features.py#L35-L44))**: Được xác định dựa trên mức độ ưu tiên chuẩn hóa (`priority_norm`), loại công việc (`issuetype`) và chủ đề (`theme`):
   - `priority_norm >= 0.8` (*Blocker / Critical*): **$14.0\text{ ngày}$**.
   - `0.6 <= priority_norm < 0.8` (*Major / High*): **$30.0\text{ ngày}$**.
   - Thuộc nhóm `Requirement / Feature` (với `priority_norm < 0.6`): **$90.0\text{ ngày}$**.
@@ -128,7 +128,7 @@ Quy trình chuẩn bị dữ liệu được thực thi trong [`training/delay/b
 
 ## PHẦN 3: CẤU HÌNH SIÊU THAM SỐ CHÍNH THỨC (`bundles/delay`)
 
-Toàn bộ các mô hình thành phần được tối ưu hóa siêu tham số bằng **Optuna (TPE Sampler, 35 trials)** và đóng gói cố định trong [`bundles/delay/manifest.json`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/bundles/delay/manifest.json):
+Toàn bộ các mô hình thành phần được tối ưu hóa siêu tham số bằng **Optuna (TPE Sampler, 35 trials)** và đóng gói cố định trong [`bundles/delay/manifest.json`](../bundles/delay/manifest.json):
 
 | Thành phần mô hình | Siêu tham số chính (Hyperparameters) | Giá trị tối ưu | Vai trò kỹ thuật |
 | :--- | :--- | :---: | :--- |
@@ -155,7 +155,7 @@ Toàn bộ các mô hình thành phần được tối ưu hóa siêu tham số 
 
 ### 4.1. Hiệu năng của Tổ hợp `delay_official_t0` và các Mô hình Thành phần trên Tập Out-of-Time Test
 
-Toàn bộ kết quả kiểm thử độc lập trên tập **Out-of-Time Test ($346,174$ issues, trong đó có $75,050$ issues thực sự trễ hạn — tỷ lệ dương $21.68\%$)** được ghi nhận tại [`experiments/leaderboard_delay_t0.json`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/experiments/leaderboard_delay_t0.json) và [`bundles/delay/manifest.json`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/bundles/delay/manifest.json):
+Toàn bộ kết quả kiểm thử độc lập trên tập **Out-of-Time Test ($346,174$ issues, trong đó có $75,050$ issues thực sự trễ hạn — tỷ lệ dương $21.68\%$)** được ghi nhận tại [`experiments/leaderboard_delay_t0.json`](../experiments/leaderboard_delay_t0.json) và [`bundles/delay/manifest.json`](../bundles/delay/manifest.json):
 
 | Mô hình / Thành phần trong Bundle | Ngưỡng $T^*$ | Val F1 | **Test Recall** | **Test Precision** | **Test F1-Score** | **Test ROC-AUC** | **Test PR-AUC** | **Brier Score** | Ràng buộc Recall $\ge 0.80$ |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -181,10 +181,10 @@ Trên tập **Out-of-Time Test ($N = 346,174$ issues)**, mô hình chính thức
 
 ## PHẦN 5: ĐÓNG GÓI MODEL BUNDLE VÀ ỨNG DỤNG THỰC TẾ
 
-Toàn bộ pipeline dự báo trễ hạn đã được đóng gói thành bundle hoàn chỉnh tại [`bundles/delay`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/bundles/delay/manifest.json):
+Toàn bộ pipeline dự báo trễ hạn đã được đóng gói thành bundle hoàn chỉnh tại [`bundles/delay`](../bundles/delay/manifest.json):
 
 - **Thành phần đóng gói (18 files kiểm định SHA-256)**: Gồm 5 fold models `xgb_fold0..4.ubj`, mô hình `aft.ubj`, 2 mô hình CatBoost `cbs.cbm` và `cbs_cr.cbm`, 2 mô hình cổng lọc `nonwork.ubj` và `early_nonwork.ubj`, cùng đầy đủ trọng số `TF-IDF`, `SVD`, `Target Encoding` (`xgb_featurizer`, `surv_featurizer`, `text_features.npz`).
-- **Đầu ra phục vụ vận hành**: Khi gọi qua [`DelayRiskScorer.score`](file:///home/jiooum/0.Workspace/0.SourceCode/tgn/src/early_risk_detection/delay/scorer.py#L75-L136) hoặc lệnh CLI `erd score delay`, hệ thống trả về bảng kết quả chi tiết cho từng issue đang mở gồm:
+- **Đầu ra phục vụ vận hành**: Khi gọi qua [`DelayRiskScorer.score`](../src/early_risk_detection/delay/scorer.py#L75-L136) hoặc lệnh CLI `erd score delay`, hệ thống trả về bảng kết quả chi tiết cho từng issue đang mở gồm:
   - `p_delay`: Xác suất trễ hạn cuối cùng sau khi qua cổng lọc;
   - `is_at_risk`: Cờ cảnh báo sớm (`p_delay >= 0.39`);
   - `predicted_duration_days`: Số ngày dự kiến hoàn thành thực tế (từ mô hình `Competing-Risks CatBoost AFT`) để đối chiếu trực tiếp với `planned_duration_days`;
