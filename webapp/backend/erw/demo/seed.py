@@ -213,7 +213,7 @@ def seed_demo_data(session: Session, reset: bool = False, rich_network: bool = F
             tracked=True,
             origin="simulate",
             status_map={},
-            thresholds={"p_delay": 0.39, "criticality": 0.05},
+            thresholds={"p_delay": 0.55, "criticality": 0.05},
         )
         session.add(project)
     else:
@@ -221,7 +221,7 @@ def seed_demo_data(session: Session, reset: bool = False, rich_network: bool = F
         project.tracked = True
         project.origin = "simulate"
         project.status_map = {}
-        project.thresholds = {"p_delay": 0.39, "criticality": 0.05}
+        project.thresholds = {"p_delay": 0.55, "criticality": 0.05}
     session.flush()
 
     members_to_assign = [
@@ -722,7 +722,7 @@ def seed_demo_data(session: Session, reset: bool = False, rich_network: bool = F
                 },
                 {
                     "rule": "ml_delay",
-                    "detail": "Mô hình T0 dự đoán xác suất trễ 82% (ngưỡng 39%)",
+                    "detail": "Mô hình TGN Dual-Head dự đoán xác suất trễ 82% (ngưỡng 55%)",
                 },
             ],
             "updated_at": now,

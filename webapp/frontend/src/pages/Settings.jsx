@@ -139,7 +139,7 @@ export default function Settings({
     staleTime: 30000,
   });
 
-  const [delayThreshold, setDelayThreshold] = useState(0.39);
+  const [delayThreshold, setDelayThreshold] = useState(0.55);
   const [criticalityTopPct, setCriticalityTopPct] = useState(0.05);
   const [llmModel, setLlmModel] = useState('gemma4:e4b');
   const [isRunningBatch, setIsRunningBatch] = useState(false);
@@ -599,9 +599,9 @@ export default function Settings({
                     <NumberInput
                       className="erw-settings-input"
                       label="Ngưỡng trễ hạn (p_delay)"
-                      description="Mặc định: 0.39"
+                      description="Mặc định: 0.55"
                       value={delayThreshold}
-                      onChange={(val) => setDelayThreshold(val === '' ? 0.39 : Number(val))}
+                      onChange={(val) => setDelayThreshold(val === '' ? 0.55 : Number(val))}
                       min={0.01}
                       max={0.99}
                       step={0.01}

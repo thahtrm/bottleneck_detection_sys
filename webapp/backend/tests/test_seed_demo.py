@@ -73,7 +73,7 @@ def test_seed_demo_data_basic(session):
     assert project is not None
     assert project.name == "Dự án Mẫu Scrum (DEMO)"
     assert project.tracked is True
-    assert project.thresholds == {"p_delay": 0.39, "criticality": 0.05}
+    assert project.thresholds == {"p_delay": 0.55, "criticality": 0.05}
 
     pm_member = session.get(ProjectMember, ("DEMO", pm.id))
     assert pm_member is not None

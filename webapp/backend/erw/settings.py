@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     digest_time: str = "08:00"
     model_mode: Literal["shadow", "active"] = "shadow"
     llm_model: str = "gemma4:e4b"
-    delay_threshold: float = 0.39
+    delay_threshold: float = 0.55  # Dual-Head High-Recall cut-off (Val recall >= 0.80)
     criticality_top_pct: float = 0.05
 
     session_secret: str = "erw-secret-key-change-in-production"

@@ -54,8 +54,8 @@ def test_overrun_alone_med():
 
 def test_p_delay_alone_medium_never_high():
     assert aggregate([], MS(p_delay=0.95), DL, TH, "active") is Level.MED
-    assert aggregate([], MS(p_delay=0.39), DL, TH, "active") is Level.MED
-    assert aggregate([], MS(p_delay=0.38), DL, TH, "active") is Level.LOW
+    assert aggregate([], MS(p_delay=0.55), DL, TH, "active") is Level.MED
+    assert aggregate([], MS(p_delay=0.54), DL, TH, "active") is Level.LOW
 
 
 def test_shadow_mode_ignores_model():
@@ -67,3 +67,10 @@ def test_done_or_deleted_is_low():
     from tests.test_rules import tl
     assert aggregate([F("overdue")], MS(0.9), DL, TH, "active", tl=tl(status_category="done")) is Level.LOW
     assert aggregate([F("overdue")], None, DL, TH, "active", tl=tl(deleted_at=NOW)) is Level.LOW
+
+
+def test_default_delay_threshold_matches_dual_head_high_recall():
+    from erw.settings import Settings
+
+    assert Thresholds().p_med == 0.55
+    assert Settings.model_fields["delay_threshold"].default == 0.55

@@ -81,7 +81,7 @@ class Thresholds:
     deadline_moves_min: int = 2
     reassign_min: int = 2
     unassigned_workdays: int = 3
-    p_med: float = 0.39
+    p_med: float = 0.55
     p_high: float = 0.6
 
 
