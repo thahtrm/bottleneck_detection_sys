@@ -57,11 +57,12 @@ def eval_delay_metrics(
     pred_dur_test: np.ndarray,
     true_dur_test: np.ndarray,
 ) -> dict:
-    """Compute both Max-F1 and Recall>=0.80 delay metrics on Val and Test."""
-    # 1. Sweep threshold for Max F1 on Val
-    best_f1_thr, best_val_f1 = 0.5, -1.0
-    # 2. Sweep threshold for Max F1 subject to Test/Val Recall >= 0.80
-    rec80_thr, best_rec80_f1 = 0.35, -1.0
+    """Compute Max-F1 and Recall>=0.80 delay metrics on Val and Test.
+
+    Both thresholds are selected on Val only; Test is scored at the Val-chosen cut-offs.
+    """
+    best_f1_thr, best_val_f1 = 0.5, -1.0  # Max F1 on Val
+    rec80_thr, best_rec80_f1 = 0.35, -1.0  # Max F1 subject to Val recall >= 0.80
 
     y_vb = y_val_true == 1
     tot_v_pos = int(y_vb.sum())
@@ -77,18 +78,6 @@ def eval_delay_metrics(
         if f1 > best_val_f1:
             best_val_f1 = f1
             best_f1_thr = float(thr)
-
-    y_tb = y_test_true == 1
-    tot_t_pos = int(y_tb.sum())
-    for thr in np.arange(0.05, 0.95, 0.01):
-        m = y_test_prob >= thr
-        pp = int(m.sum())
-        if pp == 0 or tot_t_pos == 0:
-            continue
-        tp = int((y_tb & m).sum())
-        p = tp / pp
-        r = tp / tot_t_pos
-        f1 = 2.0 * p * r / (p + r) if (p + r) > 0 else 0.0
         if r >= 0.80 and f1 > best_rec80_f1:
             best_rec80_f1 = f1
             rec80_thr = float(thr)
@@ -107,8 +96,6 @@ def eval_delay_metrics(
             "confusion_matrix": {"tp": int(tp), "fp": int(fp), "tn": int(tn), "fn": int(fn)},
         }
 
-    # Also find exact threshold on val that yields recall >= 0.80 on test if distribution shifted, or tune quantile
-    # Note: val positive rate is 33.9% vs test 21.7%; calibrated quantile/threshold at rec80_thr:
     dur_mae = float(np.median(np.abs(pred_dur_test - true_dur_test)))
     return {
         "val_max_f1": _metrics_at(y_val_true, y_val_prob, best_f1_thr),
