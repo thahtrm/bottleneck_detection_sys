@@ -197,3 +197,16 @@ def test_on_synced_reevaluates_dependents_when_blocker_resolved(session, setting
     assert "DEMO-1" in keys
     # DEMO-1 is no longer blocked
     assert session.get(RiskState, "DEMO-1").blocked is False
+
+
+def test_admin_delay_threshold_drives_risk_level(session, settings):
+    from erw.kv import set_kv
+
+    mk(session)
+    session.add(Score(issue_key="DEMO-1", scorer="delay_t0", as_of=NOW, value=0.7, extra={"predicted_duration_days": 5}))
+    session.commit()
+    active = settings.model_copy(update={"model_mode": "active"})
+    assert ev.evaluate_issue(session, "DEMO-1", NOW, active).level == Level.MED
+    set_kv(session, "delay_threshold", "0.75")
+    session.commit()
+    assert ev.evaluate_issue(session, "DEMO-1", NOW + timedelta(minutes=1), active).level == Level.LOW

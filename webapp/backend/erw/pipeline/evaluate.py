@@ -13,9 +13,10 @@ from erw.domain.deadline import resolve_deadline
 from erw.domain.risk import aggregate
 from erw.domain.rules import evaluate_rules
 from erw.domain.timeline import build_timeline
-from erw.domain.types import Level, ModelSignals, ProjectStats, Thresholds
+from erw.domain.types import Level, ModelSignals, ProjectStats
 from erw.ingest.sync import SyncResult
 from erw.models import Change, Issue, IssueSprint, IssueVersion, Link, RiskState, Score, Sprint, Version
+from erw.runtime_config import effective_settings, risk_thresholds
 from erw.settings import Settings
 
 log = logging.getLogger(__name__)
@@ -131,7 +132,7 @@ def evaluate_issue(
         status_categories=settings.status_category_overrides,
     )
     deadline = resolve_deadline(tl)
-    th = Thresholds()
+    th = risk_thresholds(effective_settings(session, settings))
     factors = evaluate_rules(tl, deadline, now, project_stats(session, issue.project_key), th)
     model = latest_model_signals(session, key)
     level = aggregate(factors, model, deadline, th, settings.model_mode, tl=tl)

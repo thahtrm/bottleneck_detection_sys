@@ -202,6 +202,7 @@ def test_get_issue_detail_success(client, auth_users, settings, sample_project, 
     assert data["issue"]["story_points"] == 5.0
 
     assert data["risk_state"]["level"] == "HIGH"
+    assert data["delay_threshold"] == settings.delay_threshold
     assert data["risk_state"]["blocked"] is True
     assert data["risk_state"]["is_critical"] is True
     assert data["risk_state"]["dismissed_at_level"] is None

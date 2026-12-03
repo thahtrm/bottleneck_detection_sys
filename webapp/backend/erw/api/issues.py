@@ -17,6 +17,7 @@ from erw.integrations.jira import JiraClient, JiraError
 from erw.integrations.llm import enqueue_suggestion, get_cached_suggestion
 from erw.integrations.local_jira import LocalJiraService
 from erw.models import Action, Change, Issue, Link, Project, RiskState, Score, Suggestion, User
+from erw.runtime_config import effective_settings
 from erw.settings import Settings, get_settings
 
 issues_router = APIRouter(prefix="/api/issues", tags=["issues"])
@@ -359,6 +360,7 @@ def get_issue_detail(
     key: str,
     user: User = Depends(require_authenticated_user),
     session: Session = Depends(get_session),
+    settings: Settings = Depends(get_settings),
 ):
     issue = session.get(Issue, key)
     if issue is None:
@@ -406,6 +408,7 @@ def get_issue_detail(
         "recent_actions": [_serialize_action(a) for a in recent_actions],
         "links": [_serialize_link(link) for link in links],
         "recent_changes": [_serialize_change(c) for c in changes],
+        "delay_threshold": effective_settings(session, settings).delay_threshold,
     }
 
 

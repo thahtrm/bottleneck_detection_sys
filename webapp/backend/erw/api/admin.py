@@ -33,6 +33,7 @@ from erw.models import (
     User,
     default_avatar_color,
 )
+from erw.runtime_config import effective_settings
 from erw.settings import Settings, get_settings
 from erw.sql_like import like_contains
 
@@ -70,11 +71,7 @@ def _build_settings_response(session: Session, settings: Settings) -> AdminSetti
     last_webhook_at = get_kv(session, "last_webhook_at")
     last_catch_up_at = get_kv(session, "last_catch_up_at")
 
-    kv_delay = get_kv(session, "delay_threshold")
-    delay_threshold = float(kv_delay) if kv_delay is not None else float(settings.delay_threshold)
-
-    kv_crit = get_kv(session, "criticality_top_pct")
-    criticality_top_pct = float(kv_crit) if kv_crit is not None else float(settings.criticality_top_pct)
+    effective = effective_settings(session, settings)
 
     kv_llm = get_kv(session, "llm_model")
     llm_model = kv_llm if kv_llm is not None else settings.llm_model
@@ -97,8 +94,8 @@ def _build_settings_response(session: Session, settings: Settings) -> AdminSetti
         last_webhook_at=last_webhook_at,
         last_catch_up_at=last_catch_up_at,
         llm_model=llm_model,
-        delay_threshold=delay_threshold,
-        criticality_top_pct=criticality_top_pct,
+        delay_threshold=effective.delay_threshold,
+        criticality_top_pct=effective.criticality_top_pct,
         model_mode=settings.model_mode,
         tracked_projects=tracked_projects,
     )

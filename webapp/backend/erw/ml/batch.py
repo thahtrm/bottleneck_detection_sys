@@ -18,6 +18,7 @@ from erw.ml.duckdb_sync import ensure_work_db, sync_erw_instance
 from erw.models import Issue, Score
 from erw.pipeline.alerts import dispatch
 from erw.pipeline.evaluate import evaluate_all
+from erw.runtime_config import effective_settings
 from erw.settings import Settings
 
 log = logging.getLogger(__name__)
@@ -32,8 +33,8 @@ class BatchBusy(RuntimeError):
 
 
 class Scorers(Protocol):
-    def delay(self, db: str, keys: list[str]) -> pd.DataFrame: ...
-    def criticality(self, db: str, keys: list[str]) -> pd.DataFrame: ...
+    def delay(self, db: str, keys: list[str], *, delay_threshold: float, top_pct: float) -> pd.DataFrame: ...
+    def criticality(self, db: str, keys: list[str], *, delay_threshold: float, top_pct: float) -> pd.DataFrame: ...
 
 
 class LibraryScorers:
@@ -62,8 +63,8 @@ class LibraryScorers:
             self._delay = DelayRiskScorer.load(bdir / "delay")
             self._crit = CriticalityScorer.load(bdir / "criticality")
 
-    def _run_dual(self, db: str, keys: list[str]) -> pd.DataFrame:
-        cache_key = (str(db), tuple(keys))
+    def _run_dual(self, db: str, keys: list[str], delay_threshold: float, top_pct: float) -> pd.DataFrame:
+        cache_key = (str(db), tuple(keys), delay_threshold, top_pct)
         if self._cached_dual_key == cache_key and self._cached_dual_df is not None:
             df = self._cached_dual_df
             self._cached_dual_key = None
@@ -79,28 +80,28 @@ class LibraryScorers:
             issue_keys=keys,
             as_of=None,
             stream_dir=self.settings.stream_dir,
-            top_pct=self.settings.criticality_top_pct,
-            delay_threshold=self.settings.delay_threshold,
+            top_pct=top_pct,
+            delay_threshold=delay_threshold,
         )
         self._cached_dual_key = cache_key
         self._cached_dual_df = df
         return df
 
-    def delay(self, db: str, keys: list[str]) -> pd.DataFrame:
+    def delay(self, db: str, keys: list[str], *, delay_threshold: float, top_pct: float) -> pd.DataFrame:
         self._load()
         if self._dual is not None:
             from early_risk_detection.criticality.dual_head import DELAY_COLUMNS
 
-            df = self._run_dual(db, keys)
+            df = self._run_dual(db, keys, delay_threshold, top_pct)
             return df[DELAY_COLUMNS].sort_values("p_delay", ascending=False).reset_index(drop=True)
         return self._delay.score(db, self._emb, issue_keys=keys, as_of=None)
 
-    def criticality(self, db: str, keys: list[str]) -> pd.DataFrame:
+    def criticality(self, db: str, keys: list[str], *, delay_threshold: float, top_pct: float) -> pd.DataFrame:
         self._load()
         if self._dual is not None:
             from early_risk_detection.criticality.dual_head import CRITICALITY_COLUMNS
 
-            df = self._run_dual(db, keys)
+            df = self._run_dual(db, keys, delay_threshold, top_pct)
             return df[CRITICALITY_COLUMNS].sort_values(["instance", "rank_in_instance"]).reset_index(drop=True)
         return self._crit.score(db, self._emb, issue_keys=keys, stream_dir=self.settings.stream_dir)
 
@@ -157,6 +158,8 @@ def run_model_batch(
         raise BatchBusy("another model batch is running")
     try:
         unload_llm()
+        settings = effective_settings(session, settings)
+        cfg = {"delay_threshold": settings.delay_threshold, "top_pct": settings.criticality_top_pct}
         issues = session.scalars(select(Issue).where(Issue.deleted_at.is_(None)).order_by(Issue.key)).all()
         ensure_work_db(settings)
         sync_erw_instance(settings, [i.raw for i in issues])
@@ -167,7 +170,7 @@ def run_model_batch(
             db = str(settings.work_duckdb)
 
             t = time.monotonic()
-            for r in scorers.delay(db, uids).itertuples(index=False):
+            for r in scorers.delay(db, uids, **cfg).itertuples(index=False):
                 session.add(Score(
                     issue_key=_key(r.uid), scorer="delay_t0", as_of=now, value=float(r.p_delay),
                     extra={"predicted_duration_days": float(r.predicted_duration_days), "is_at_risk": bool(r.is_at_risk)},
@@ -181,7 +184,7 @@ def run_model_batch(
             stream_dir_path.mkdir(parents=True, exist_ok=True)
             (stream_dir_path / ".erw_stream").touch()
             t = time.monotonic()
-            for r in scorers.criticality(db, uids).itertuples(index=False):
+            for r in scorers.criticality(db, uids, **cfg).itertuples(index=False):
                 session.add(Score(
                     issue_key=_key(r.uid), scorer="criticality_t0", as_of=now, value=float(r.score),
                     is_critical=bool(r.is_critical), extra={"rank_in_instance": int(r.rank_in_instance)},

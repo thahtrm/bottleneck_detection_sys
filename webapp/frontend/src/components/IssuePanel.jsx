@@ -289,6 +289,10 @@ export default function IssuePanel({
   const scores = issueData?.scores || [];
   const links = issueData?.links || [];
 
+  // Ngưỡng cảnh báo p_delay đang áp dụng (cấu hình Admin, mặc định 0.55)
+  const delayThreshold = issueData?.delay_threshold ?? 0.55;
+  const delayThresholdPct = `${Math.round(delayThreshold * 100)}%`;
+
   // Trích xuất điểm dự báo học máy (p_delay & crit_score)
   const pDelay = useMemo(() => {
     if (riskState?.delay_value !== undefined && riskState?.delay_value !== null) {
@@ -300,6 +304,7 @@ export default function IssuePanel({
     }
     return null;
   }, [riskState, scores]);
+  const isOverDelayThreshold = pDelay !== null && pDelay >= delayThreshold;
 
   const critScore = useMemo(() => {
     if (riskState?.crit_score !== undefined && riskState?.crit_score !== null) {
@@ -583,7 +588,7 @@ export default function IssuePanel({
                       </Group>
                     </Group>
 
-                    {/* Chỉ số p_delay với vạch mốc 0.39 threshold */}
+                    {/* Chỉ số p_delay với vạch mốc ngưỡng cảnh báo */}
                     <Box mt={4}>
                       <Group justify="space-between" align="baseline" mb={2}>
                         <Text size="xs" fw={600}>
@@ -591,7 +596,7 @@ export default function IssuePanel({
                           <Text
                             span
                             fw={700}
-                            c={pDelay !== null && pDelay >= 0.39 ? 'red.7' : 'teal.7'}
+                            c={isOverDelayThreshold ? 'red.7' : 'teal.7'}
                           >
                             {pDelay !== null ? `${(pDelay * 100).toFixed(1)}%` : '—'}
                           </Text>
@@ -599,27 +604,27 @@ export default function IssuePanel({
                         <Badge
                           size="xs"
                           variant="light"
-                          color={pDelay !== null && pDelay >= 0.39 ? 'red' : 'teal'}
+                          color={isOverDelayThreshold ? 'red' : 'teal'}
                         >
-                          {pDelay !== null && pDelay >= 0.39
-                            ? 'Vượt ngưỡng rủi ro (≥ 0.39)'
-                            : 'An toàn (< 0.39)'}
+                          {isOverDelayThreshold
+                            ? `Vượt ngưỡng rủi ro (≥ ${delayThreshold})`
+                            : `An toàn (< ${delayThreshold})`}
                         </Badge>
                       </Group>
 
-                      {/* Thanh tiến trình kèm đường đánh dấu 0.39 */}
+                      {/* Thanh tiến trình kèm đường đánh dấu ngưỡng */}
                       <Box pos="relative" my={6}>
                         <Progress
                           value={pDelay !== null ? Math.min(100, Math.max(0, pDelay * 100)) : 0}
-                          color={pDelay !== null && pDelay >= 0.39 ? 'red' : 'teal'}
+                          color={isOverDelayThreshold ? 'red' : 'teal'}
                           size="md"
                           radius="xl"
                         />
-                        {/* Vạch mốc threshold 0.39 */}
+                        {/* Vạch mốc ngưỡng cảnh báo */}
                         <Box
                           style={{
                             position: 'absolute',
-                            left: '39%',
+                            left: delayThresholdPct,
                             top: -3,
                             bottom: -3,
                             width: '2px',
@@ -627,7 +632,7 @@ export default function IssuePanel({
                             zIndex: 2,
                             borderRadius: '1px',
                           }}
-                          title="Ngưỡng quyết định rủi ro: 0.39 (39%)"
+                          title={`Ngưỡng quyết định rủi ro: ${delayThreshold} (${delayThresholdPct})`}
                         />
                       </Box>
                       <Group justify="space-between">
@@ -635,7 +640,7 @@ export default function IssuePanel({
                           0%
                         </Text>
                         <Text size="10px" c="red.7" fw={700}>
-                          ▲ Ngưỡng cảnh báo: 0.39 (39%)
+                          ▲ Ngưỡng cảnh báo: {delayThreshold} ({delayThresholdPct})
                         </Text>
                         <Text size="10px" c="dimmed">
                           100%

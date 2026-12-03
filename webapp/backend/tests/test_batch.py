@@ -19,13 +19,14 @@ class FakeScorers:
         self.keys = list(keys)
         self.calls = []
 
-    def delay(self, db, keys):
+    def delay(self, db, keys, *, delay_threshold, top_pct):
         self.calls.append(("delay", keys))
+        self.cfg = (delay_threshold, top_pct)
         return pd.DataFrame([
             dict(uid=k, p_delay=0.7, predicted_duration_days=30.0, is_at_risk=True) for k in keys
         ])
 
-    def criticality(self, db, keys):
+    def criticality(self, db, keys, *, delay_threshold, top_pct):
         self.calls.append(("crit", keys))
         return pd.DataFrame([
             dict(uid=k, score=0.9, is_critical=True, rank_in_instance=i + 1) for i, k in enumerate(keys)
@@ -86,10 +87,10 @@ def test_stream_dir_removed_before_criticality_every_batch(session, wsettings, s
     seen_sentinel = []
 
     class Probe(FakeScorers):
-        def criticality(self, db, keys):
+        def criticality(self, db, keys, **cfg):
             seen_meta.append((stream / "meta.json").exists())
             seen_sentinel.append((stream / ".erw_stream").exists())
-            return super().criticality(db, keys)
+            return super().criticality(db, keys, **cfg)
 
     for _ in range(2):  # constant issue count both times
         stream.mkdir(exist_ok=True)
@@ -209,8 +210,8 @@ def test_library_scorers_uses_dual_head_in_single_pass(wsettings, tmp_path, monk
     monkeypatch.setattr(early_risk_detection.embeddings, "EmbeddingIndex", lambda *a, **kw: object())
 
     s = batch.LibraryScorers(wsettings.model_copy(update={"bundles_dir": str(bundles)}))
-    d_df = s.delay("work.duckdb", ["ERW|DEMO-1"])
-    c_df = s.criticality("work.duckdb", ["ERW|DEMO-1"])
+    d_df = s.delay("work.duckdb", ["ERW|DEMO-1"], delay_threshold=0.55, top_pct=0.05)
+    c_df = s.criticality("work.duckdb", ["ERW|DEMO-1"], delay_threshold=0.55, top_pct=0.05)
     assert len(calls) == 1  # single DualHeadScorer pass serves both delay() and criticality()!
     assert float(d_df.iloc[0]["p_delay"]) == pytest.approx(0.78)
     assert float(c_df.iloc[0]["score"]) == pytest.approx(0.91)
@@ -243,3 +244,14 @@ def test_reset_stream_dir_deletes_event_stream_and_empty(wsettings, tmp_path):
     d.mkdir()
     batch._reset_stream_dir(wsettings)  # empty: removed
     assert not d.exists()
+
+
+def test_batch_uses_admin_threshold_overrides(session, wsettings, seeded):
+    from erw.kv import set_kv
+
+    set_kv(session, "delay_threshold", "0.62")
+    set_kv(session, "criticality_top_pct", "0.1")
+    session.commit()
+    sc = FakeScorers()
+    batch.run_model_batch(session, wsettings, NOW, sc, unload_llm=lambda: None)
+    assert sc.cfg == (0.62, 0.1)
