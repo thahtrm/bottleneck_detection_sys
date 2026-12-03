@@ -5,8 +5,19 @@
 
 services:
   app:
-    build: .
+    build:
+      context: .
+      args:
+        TORCH_INDEX: ${TORCH_INDEX:-cu132}
     restart: unless-stopped
+    # Scorers pick CUDA when torch sees a GPU. Needs nvidia-container-toolkit on the host.
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
     env_file:
       - webapp/backend/.env
     environment:

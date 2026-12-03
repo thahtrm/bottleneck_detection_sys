@@ -18,10 +18,12 @@ COPY src ./src
 COPY webapp/backend/pyproject.toml webapp/backend/pyproject.toml
 COPY webapp/backend/erw webapp/backend/erw
 
-# CPU torch: the web process imports the scorer stack, and the CUDA wheel is unnecessary here.
+# The daily batch scores on the GPU. The CUDA build must not exceed the host driver's CUDA version.
+# For a CPU-only host, build with TORCH_INDEX=cpu.
+ARG TORCH_INDEX=cu132
 RUN pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir \
-        --index-url https://download.pytorch.org/whl/cpu \
+        --index-url https://download.pytorch.org/whl/${TORCH_INDEX} \
         --extra-index-url https://pypi.org/simple \
         -e /app \
         -e /app/webapp/backend
