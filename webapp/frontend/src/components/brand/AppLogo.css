@@ -63,19 +63,19 @@
 .erw-logo__name {
   font-family: Inter, 'Segoe UI', system-ui, sans-serif;
   font-size: 0.98rem;
-  font-weight: 700;
-  letter-spacing: -0.02em;
-  color: #0b1f33;
+  font-weight: 800;
+  letter-spacing: -0.025em;
+  color: #061a3a;
   white-space: nowrap;
 }
 
 .erw-logo__tag {
   font-family: Inter, 'Segoe UI', system-ui, sans-serif;
-  font-size: 0.68rem;
-  font-weight: 600;
-  letter-spacing: 0.08em;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: #1a8cff;
+  color: #0062e3;
 }
 
 .erw-nav-brand {
