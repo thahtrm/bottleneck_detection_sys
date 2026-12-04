@@ -45,6 +45,11 @@ log = logging.getLogger(__name__)
 
 OUT_OF_SCOPE = "Chưa có trong hệ thống."
 NO_BOARD_DATA = "Chưa lấy được dữ liệu bảng."
+HELP_FALLBACK = (
+    "Xin chào! Tôi là trợ lý PM Early Risk. "
+    "Bạn có thể hỏi về các issue có nguy cơ trễ hạn, issue bị chặn, tải công việc theo người phụ trách, "
+    "tình hình sprint, hoặc yêu cầu tạo báo cáo sức khỏe dự án."
+)
 
 
 def _agent_system(tool_hint_name: str | None) -> str:
@@ -354,8 +359,7 @@ def run_agent_turn(
             body = synthesized
             status = "ready"
         else:
-            cites = "\n".join(f"[source: {c.source_uri}] {c.text.strip()[:400]}" for c in rag_chunks[:3])
-            body = cites or OUT_OF_SCOPE
+            body = HELP_FALLBACK if rag_chunks else OUT_OF_SCOPE
             status = "skipped"
     else:
         if not facts and needs_board:

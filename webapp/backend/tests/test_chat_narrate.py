@@ -141,3 +141,21 @@ def test_synthesize_chat_reply_rejects_invented_issue_key(session, settings: Set
             settings=settings,
         )
     assert out is None
+
+
+def test_synthesize_rag_only_omits_stale_memory_and_history(settings: Settings):
+    settings = settings.model_copy(update={"ollama_url": "http://ollama.test"})
+    with patch("erw.pipeline.chat_narrate.call_ollama_chat_text", return_value="Xin chào! Bạn cần hỗ trợ gì?") as mock_llm:
+        out = synthesize_chat_reply(
+            user_text="xin chào",
+            results=[],
+            allowed_keys=set(),
+            settings=settings,
+            rag_context="[source: seed/pm-chat-help.md] Hướng dẫn sử dụng.",
+            memories_context="Episode cũ về DEMO-25 và DEMO-26",
+            recent_history=["assistant: DEMO-1 đang trễ hạn"],
+        )
+    assert out == "Xin chào! Bạn cần hỗ trợ gì?"
+    prompt_sent = mock_llm.call_args.args[0]
+    assert "DEMO-25" not in prompt_sent
+    assert "DEMO-1" not in prompt_sent

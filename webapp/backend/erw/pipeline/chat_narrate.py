@@ -203,7 +203,7 @@ def _synthesis_system_prompt() -> str:
         "Bạn là trợ lý PM Early Risk thân thiện, trả lời trực tiếp câu hỏi của PM bằng tiếng Việt tự nhiên, mạch lạc.\n"
         "Quy tắc bắt buộc:\n"
         "- Tổng hợp toàn bộ dữ liệu hệ thống cung cấp (thông tin công việc, rủi ro, đề xuất có sẵn, tài liệu quy trình) thành MỘT câu trả lời tự nhiên, dễ đọc; KHÔNG lặp lại kiểu máy móc từng trường như 'Mức ... Phụ trách ... Hạn ... Yếu tố: không có.'\n"
-        "- Chỉ dùng dữ liệu thật trong phần DỮ LIỆU HỆ THỐNG. CẤM bịa thêm mã issue không có trong ALLOWED_KEYS, cấm bịa tên người hoặc số liệu sai lệch.\n"
+        "- Chỉ dùng dữ liệu thật trong phần DỮ LIỆU HỆ THỐNG. CẤM bịa thêm mã issue không có trong ALLOWED_KEYS, cấm bịa tên người hoặc số liệu sai lệch. Nếu ALLOWED_KEYS rỗng, TUYỆT ĐỐI KHÔNG nhắc tới bất kỳ mã issue nào.\n"
         "- Nếu có đề xuất hành động phù hợp từ dữ liệu, lồng ghép tự nhiên ngay trong câu trả lời.\n"
         "- Không hứa đã ghi ngược Jira hay đã gửi Slack. Không dùng từ tiếng Anh như assignee / Digest / block (dùng phụ trách / tổng hợp / bị chặn).\n"
         "- Trả về văn bản tiếng Việt tự nhiên (có thể dùng gạch đầu dòng ngắn khi liệt kê nhiều mục), không bọc JSON hay code fence."
@@ -244,9 +244,11 @@ def synthesize_chat_reply(
 
     allowed_upper = {k.upper() for k in allowed_keys}
     sections: list[str] = [f"## CÂU HỎI CỦA PM\n{user_text.strip()}"]
-    if memories_context.strip():
+    # Only include project memories / recent history when board/report tools ran
+    # (otherwise stale issue keys from past turns leak into the reply and fail ALLOWED_KEYS=[]).
+    if tool_ctx and memories_context.strip():
         sections.append(f"## GHI NHỚ DỰ ÁN\n{memories_context.strip()}")
-    if recent_history:
+    if tool_ctx and recent_history:
         sections.append("## HỘI THOẠI GẦN ĐÂY\n" + "\n".join(recent_history[-6:]))
     if tool_ctx:
         sections.append(f"## DỮ LIỆU HỆ THỐNG (JSON)\n{json.dumps(tool_ctx, ensure_ascii=False)}")

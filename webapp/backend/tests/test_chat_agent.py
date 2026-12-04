@@ -1,7 +1,7 @@
 from datetime import UTC, datetime
 
 from erw.models import ChatMemory, ChatMessage, Issue, Project, ProjectMember, RiskState, User
-from erw.pipeline.chat_agent import OUT_OF_SCOPE, run_agent_turn
+from erw.pipeline.chat_agent import HELP_FALLBACK, OUT_OF_SCOPE, run_agent_turn
 from erw.settings import Settings
 
 NOW = datetime(2026, 11, 4, 1, 0, tzinfo=UTC)
@@ -158,3 +158,31 @@ def test_agent_writes_episode_after_board_facts(session, settings, monkeypatch):
     episodes = session.query(ChatMemory).filter_by(user_id=user.id, kind="episode").all()
     assert len(episodes) == 1
     assert "DEMO-1" in episodes[0].text
+
+
+def test_agent_rag_only_fallback_never_dumps_raw_source(session, settings, monkeypatch):
+    from erw.pipeline.chat_rag import RagChunk
+
+    user = _setup(session)
+    monkeypatch.setattr(settings, "ollama_url", "http://ollama.test")
+    monkeypatch.setattr("erw.pipeline.chat_agent._decide_step", lambda *a, **k: {"done": True})
+    monkeypatch.setattr(
+        "erw.pipeline.chat_agent.retrieve",
+        lambda *a, **k: [RagChunk(id=1, project_key="DEMO", source_uri="seed/pm-chat-help.md", text="# Hướng dẫn nội bộ", score=0.9)],
+    )
+    monkeypatch.setattr("erw.pipeline.chat_agent.synthesize_chat_reply", lambda *a, **k: None)
+
+    assistant = _pending(session, user, "xin chào")
+    run_agent_turn(
+        session,
+        message_id=assistant.id,
+        user_id=user.id,
+        project_key="DEMO",
+        text="xin chào",
+        settings=settings,
+        now=NOW,
+    )
+    session.commit()
+    session.refresh(assistant)
+    assert "[source:" not in assistant.body
+    assert assistant.body == HELP_FALLBACK

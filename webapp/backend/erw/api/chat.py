@@ -412,6 +412,7 @@ def get_system_status(
         "ollama_reachable": _ollama_reachable(eff),
         "rag_index_present": _rag_index_present(eff),
         "slack_webhook_configured": bool(eff.slack_webhook_url),
+        "slack_bot_configured": bool(eff.slack_bot_token and eff.slack_signing_secret),
         "digest_time": eff.digest_time,
         "slack_max_per_hour": eff.slack_max_per_hour if user.is_admin else None,
         "bubble_enabled": get_bubble_enabled(session, user.id),

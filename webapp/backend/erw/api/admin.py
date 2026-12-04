@@ -15,7 +15,7 @@ from erw.auth import hash_password, require_admin
 from erw.db import get_session, utcnow
 from erw.demo.seed import seed_demo_data
 from erw.integrations.local_jira import LocalJiraService
-from erw.integrations.slack import SlackError, SlackSender
+from erw.integrations.slack import SlackBotClient, SlackError, SlackSender
 from erw.kv import get_kv, set_kv
 from erw.ml.batch import _batch_lock
 from erw.models import (
@@ -63,6 +63,12 @@ class AdminSettingsResponse(BaseModel):
     slack_webhook_url: str = ""
     slack_max_per_hour: int = 20
     web_base_url: str = ""
+    slack_bot_token: str = ""
+    slack_signing_secret: str = ""
+    slack_default_project: str = ""
+    slack_channel_projects: str = ""
+    slack_default_user_email: str = ""
+    slack_events_url: str = ""
 
 
 class AdminSettingsUpdate(BaseModel):
@@ -72,10 +78,19 @@ class AdminSettingsUpdate(BaseModel):
     slack_webhook_url: str | None = None
     slack_max_per_hour: int | None = None
     web_base_url: str | None = None
+    slack_bot_token: str | None = None
+    slack_signing_secret: str | None = None
+    slack_default_project: str | None = None
+    slack_channel_projects: str | None = None
+    slack_default_user_email: str | None = None
 
 
 class SlackTestRequest(BaseModel):
     slack_webhook_url: str | None = None
+
+
+class SlackBotTestRequest(BaseModel):
+    slack_bot_token: str | None = None
 
 
 def _validate_slack_webhook_url(raw: str) -> str:
@@ -86,6 +101,12 @@ def _validate_slack_webhook_url(raw: str) -> str:
             detail="Slack Webhook URL phải bắt đầu bằng https:// hoặc http://",
         )
     return url
+
+
+def _format_channel_projects(mapping: dict[str, str]) -> str:
+    if not mapping:
+        return ""
+    return ", ".join(f"{ch}:{proj}" for ch, proj in sorted(mapping.items()))
 
 
 def _build_settings_response(session: Session, settings: Settings) -> AdminSettingsResponse:
@@ -108,6 +129,9 @@ def _build_settings_response(session: Session, settings: Settings) -> AdminSetti
         base = settings.public_base_url.rstrip("/")
         webhook_url = f"{base}/webhooks/jira/***"
 
+    events_origin = (effective.public_base_url or effective.web_base_url or "").rstrip("/")
+    slack_events_url = f"{events_origin}/webhooks/slack/events" if events_origin else "/webhooks/slack/events"
+
     return AdminSettingsResponse(
         jira_mode=getattr(settings, "jira_mode", "local"),
         jira_base_url=settings.jira_base_url,
@@ -122,6 +146,12 @@ def _build_settings_response(session: Session, settings: Settings) -> AdminSetti
         slack_webhook_url=effective.slack_webhook_url,
         slack_max_per_hour=effective.slack_max_per_hour,
         web_base_url=effective.web_base_url,
+        slack_bot_token=effective.slack_bot_token,
+        slack_signing_secret=effective.slack_signing_secret,
+        slack_default_project=effective.slack_default_project,
+        slack_channel_projects=_format_channel_projects(effective.slack_channel_projects),
+        slack_default_user_email=effective.slack_default_user_email,
+        slack_events_url=slack_events_url,
     )
 
 
@@ -162,6 +192,31 @@ def update_settings_endpoint(
     if body.web_base_url is not None:
         clean_web = _validate_slack_webhook_url(body.web_base_url).rstrip("/")
         set_kv(session, "web_base_url", clean_web)
+    if body.slack_bot_token is not None:
+        clean_token = body.slack_bot_token.strip()
+        if clean_token and not clean_token.startswith("xoxb-"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Slack Bot Token phải bắt đầu bằng xoxb-",
+            )
+        set_kv(session, "slack_bot_token", clean_token)
+    if body.slack_signing_secret is not None:
+        set_kv(session, "slack_signing_secret", body.slack_signing_secret.strip())
+    if body.slack_default_project is not None:
+        set_kv(session, "slack_default_project", body.slack_default_project.strip())
+    if body.slack_channel_projects is not None:
+        import json
+
+        try:
+            parsed = Settings._parse_slack_channel_projects(body.slack_channel_projects)
+        except Exception as exc:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Mapping Channel -> Dự án không hợp lệ (dùng dạng C0123:DEMO, C0456:OPS hoặc JSON)",
+            ) from exc
+        set_kv(session, "slack_channel_projects", json.dumps(parsed, ensure_ascii=False))
+    if body.slack_default_user_email is not None:
+        set_kv(session, "slack_default_user_email", body.slack_default_user_email.strip())
     session.commit()
     return _build_settings_response(session, settings)
 
@@ -190,6 +245,49 @@ def test_slack_endpoint(
             detail=f"Gửi thử Slack thất bại: {exc}",
         ) from exc
     return {"ok": True, "message": "Đã gửi tin nhắn kiểm tra tới Slack."}
+
+
+@admin_router.post("/slack/bot/test")
+@admin_router.post("/slack/bot/test/", include_in_schema=False)
+def test_slack_bot_endpoint(
+    body: SlackBotTestRequest | None = None,
+    user: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    effective = effective_settings(session, settings)
+    raw_token = (
+        body.slack_bot_token
+        if (body is not None and body.slack_bot_token is not None)
+        else effective.slack_bot_token
+    )
+    token = (raw_token or "").strip()
+    if not token:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Chưa cấu hình Slack Bot Token",
+        )
+    if not token.startswith("xoxb-"):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Slack Bot Token phải bắt đầu bằng xoxb-",
+        )
+    try:
+        info = SlackBotClient(token, backoff=0).auth_test()
+    except SlackError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Kiểm tra Slack Bot thất bại: {exc}",
+        ) from exc
+    bot_user = info.get("user") or "bot"
+    team = info.get("team") or ""
+    suffix = f" ({team})" if team else ""
+    return {
+        "ok": True,
+        "message": f"Kết nối Slack Bot thành công: @{bot_user}{suffix}.",
+        "bot_user": bot_user,
+        "team": team,
+    }
 
 
 @admin_router.post("/run-batch", status_code=status.HTTP_202_ACCEPTED)

@@ -23,6 +23,11 @@ class Settings(BaseSettings):
 
     slack_webhook_url: str = ""
     slack_max_per_hour: int = 20
+    slack_bot_token: str = ""
+    slack_signing_secret: str = ""
+    slack_default_project: str = ""
+    slack_channel_projects: Annotated[dict[str, str], NoDecode] = {}
+    slack_default_user_email: str = ""
 
     ollama_url: str = "http://localhost:11434"
     embed_model: str = "nomic-embed-text"
@@ -61,6 +66,29 @@ class Settings(BaseSettings):
     def _split_projects(cls, v):
         if isinstance(v, str):
             return [p.strip() for p in v.split(",") if p.strip()]
+        return v
+
+    @field_validator("slack_channel_projects", mode="before")
+    @classmethod
+    def _parse_slack_channel_projects(cls, v):
+        if isinstance(v, str):
+            raw = v.strip()
+            if not raw:
+                return {}
+            if raw.startswith("{"):
+                import json
+
+                parsed = json.loads(raw)
+                if isinstance(parsed, dict):
+                    return {str(k).strip(): str(val).strip() for k, val in parsed.items() if str(k).strip() and str(val).strip()}
+                return {}
+            out: dict[str, str] = {}
+            for pair in raw.split(","):
+                if ":" in pair:
+                    ch, proj = pair.split(":", 1)
+                    if ch.strip() and proj.strip():
+                        out[ch.strip()] = proj.strip()
+            return out
         return v
 
     @model_validator(mode="after")

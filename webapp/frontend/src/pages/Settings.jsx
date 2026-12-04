@@ -6,11 +6,13 @@ import {
   Box,
   Button,
   Center,
+  CopyButton,
   Divider,
   Group,
   Loader,
   NumberInput,
   PasswordInput,
+  Select,
   SimpleGrid,
   Stack,
   Switch,
@@ -27,6 +29,7 @@ import {
   IconBell,
   IconCheck,
   IconClock,
+  IconCopy,
   IconCpu,
   IconDeviceFloppy,
   IconMessageCircle,
@@ -48,6 +51,7 @@ import {
   getChatSystemStatus,
   getProjects,
   runModelBatch,
+  testSlackBot,
   testSlackWebhook,
   updateAdminSettings,
 } from '../api/client';
@@ -150,10 +154,17 @@ export default function Settings({
   const [webBaseUrl, setWebBaseUrl] = useState(
     typeof window !== 'undefined' ? window.location.origin : ''
   );
+  const [slackBotToken, setSlackBotToken] = useState('');
+  const [slackSigningSecret, setSlackSigningSecret] = useState('');
+  const [slackDefaultProject, setSlackDefaultProject] = useState('');
+  const [slackChannelProjects, setSlackChannelProjects] = useState('');
+  const [slackDefaultUserEmail, setSlackDefaultUserEmail] = useState('');
   const [isRunningBatch, setIsRunningBatch] = useState(false);
   const [isSavingSettings, setIsSavingSettings] = useState(false);
   const [isSavingSlack, setIsSavingSlack] = useState(false);
   const [isTestingSlack, setIsTestingSlack] = useState(false);
+  const [isSavingSlackBot, setIsSavingSlackBot] = useState(false);
+  const [isTestingSlackBot, setIsTestingSlackBot] = useState(false);
 
   useEffect(() => {
     if (!adminSettings) return;
@@ -172,6 +183,21 @@ export default function Settings({
     }
     if (adminSettings.web_base_url) {
       setWebBaseUrl(String(adminSettings.web_base_url));
+    }
+    if (adminSettings.slack_bot_token !== undefined && adminSettings.slack_bot_token !== null) {
+      setSlackBotToken(String(adminSettings.slack_bot_token));
+    }
+    if (adminSettings.slack_signing_secret !== undefined && adminSettings.slack_signing_secret !== null) {
+      setSlackSigningSecret(String(adminSettings.slack_signing_secret));
+    }
+    if (adminSettings.slack_default_project !== undefined && adminSettings.slack_default_project !== null) {
+      setSlackDefaultProject(String(adminSettings.slack_default_project));
+    }
+    if (adminSettings.slack_channel_projects !== undefined && adminSettings.slack_channel_projects !== null) {
+      setSlackChannelProjects(String(adminSettings.slack_channel_projects));
+    }
+    if (adminSettings.slack_default_user_email !== undefined && adminSettings.slack_default_user_email !== null) {
+      setSlackDefaultUserEmail(String(adminSettings.slack_default_user_email));
     }
   }, [adminSettings]);
 
@@ -293,6 +319,64 @@ export default function Settings({
     }
   };
 
+  const handleSaveSlackBot = async (e) => {
+    if (e?.preventDefault) e.preventDefault();
+    setIsSavingSlackBot(true);
+    try {
+      await updateAdminSettings({
+        slack_bot_token: String(slackBotToken).trim(),
+        slack_signing_secret: String(slackSigningSecret).trim(),
+        slack_default_project: String(slackDefaultProject || '').trim(),
+        slack_channel_projects: String(slackChannelProjects).trim(),
+        slack_default_user_email: String(slackDefaultUserEmail).trim(),
+      });
+      notifications.show({
+        title: 'Đã lưu cấu hình Slack Bot',
+        message:
+          String(slackBotToken).trim() && String(slackSigningSecret).trim()
+            ? 'Slack Bot đã sẵn sàng nhận tin nhắn từ Slack Events API.'
+            : 'Đã lưu thay đổi cấu hình Slack Bot.',
+        color: 'teal',
+        icon: <IconCheck size={18} />,
+      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['admin-settings'] }),
+        queryClient.invalidateQueries({ queryKey: ['chat-system-status'] }),
+      ]);
+    } catch (err) {
+      notifications.show({
+        title: 'Lưu cấu hình Slack Bot thất bại',
+        message: err.message || 'Không thể lưu cấu hình Slack Bot.',
+        color: 'red',
+        icon: <IconAlertCircle size={18} />,
+      });
+    } finally {
+      setIsSavingSlackBot(false);
+    }
+  };
+
+  const handleTestSlackBot = async () => {
+    setIsTestingSlackBot(true);
+    try {
+      const res = await testSlackBot(String(slackBotToken).trim());
+      notifications.show({
+        title: 'Slack Bot hợp lệ',
+        message: res?.message || 'Kết nối Slack Bot thành công.',
+        color: 'teal',
+        icon: <IconCheck size={18} />,
+      });
+    } catch (err) {
+      notifications.show({
+        title: 'Kiểm tra Slack Bot thất bại',
+        message: err.message || 'Không thể xác thực Slack Bot Token.',
+        color: 'red',
+        icon: <IconAlertCircle size={18} />,
+      });
+    } finally {
+      setIsTestingSlackBot(false);
+    }
+  };
+
   const handleRefreshAll = async () => {
     const jobs = [refetchProjects()];
     if (isAdmin) jobs.push(refetchSettings());
@@ -306,9 +390,17 @@ export default function Settings({
   const ollamaOk = status ? Boolean(status.ollama_reachable) : null;
   const ragOk = status ? Boolean(status.rag_index_present) : null;
   const slackConfigured = Boolean(status?.slack_webhook_configured);
+  const slackBotConfigured = Boolean(status?.slack_bot_configured);
   const digestTime = status?.digest_time || '08:00';
   const slackMaxPerHour = status?.slack_max_per_hour;
   const statusTz = status?.tz;
+  const slackEventsUrl =
+    adminSettings?.slack_events_url ||
+    `${(webBaseUrl || (typeof window !== 'undefined' ? window.location.origin : '')).replace(/\/$/, '')}/webhooks/slack/events`;
+  const projectSelectOptions = projects.map((item) => ({
+    value: item.key,
+    label: item.name ? `${item.key} — ${item.name}` : item.key,
+  }));
 
   return (
     <div className="erw-settings-scope">
@@ -530,11 +622,19 @@ export default function Settings({
               icon={<IconBell size={22} color="var(--color-secondary)" />}
             >
               <Stack gap="sm">
-                <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+                <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="md">
                   <div className="erw-settings-field">
                     <Text className="erw-settings-label">Slack webhook</Text>
                     <StatusBadge
                       ok={slackConfigured}
+                      labelOk="Đã cấu hình"
+                      labelBad="Chưa cấu hình"
+                    />
+                  </div>
+                  <div className="erw-settings-field">
+                    <Text className="erw-settings-label">Slack Bot (Chat)</Text>
+                    <StatusBadge
+                      ok={slackBotConfigured}
                       labelOk="Đã cấu hình"
                       labelBad="Chưa cấu hình"
                     />
@@ -601,6 +701,106 @@ export default function Settings({
                             loading={isSavingSlack}
                           >
                             Lưu cấu hình Slack
+                          </Button>
+                        </Group>
+                      </Stack>
+                    </form>
+
+                    <Divider my="sm" label="Slack Bot — Chat trực tiếp trên Slack (không cần .env)" labelPosition="left" />
+                    <div className="erw-settings-field">
+                      <Group justify="space-between" align="center" wrap="nowrap" gap="xs">
+                        <Box style={{ minWidth: 0 }}>
+                          <Text className="erw-settings-label">Event Subscriptions Request URL</Text>
+                          <Text className="erw-settings-body" style={{ wordBreak: 'break-all' }}>
+                            {slackEventsUrl}
+                          </Text>
+                          <Text className="erw-settings-meta" mt={2}>
+                            Dán URL này vào Slack App → Event Subscriptions (bật sự kiện <code>app_mention</code> và <code>message.im</code>).
+                          </Text>
+                        </Box>
+                        <CopyButton value={slackEventsUrl}>
+                          {({ copied, copy }) => (
+                            <Button
+                              type="button"
+                              size="xs"
+                              variant="light"
+                              color={copied ? 'teal' : 'gray'}
+                              leftSection={copied ? <IconCheck size={14} /> : <IconCopy size={14} />}
+                              onClick={copy}
+                            >
+                              {copied ? 'Đã chép' : 'Sao chép'}
+                            </Button>
+                          )}
+                        </CopyButton>
+                      </Group>
+                    </div>
+                    <form onSubmit={handleSaveSlackBot}>
+                      <Stack gap="md">
+                        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+                          <PasswordInput
+                            className="erw-settings-input"
+                            label="Slack Bot Token (xoxb-...)"
+                            description="Lấy tại OAuth & Permissions → Bot User OAuth Token."
+                            placeholder="xoxb-..."
+                            value={slackBotToken}
+                            onChange={(e) => setSlackBotToken(e.currentTarget.value)}
+                          />
+                          <PasswordInput
+                            className="erw-settings-input"
+                            label="Slack Signing Secret"
+                            description="Lấy tại Basic Information → App Credentials."
+                            placeholder="Signing Secret"
+                            value={slackSigningSecret}
+                            onChange={(e) => setSlackSigningSecret(e.currentTarget.value)}
+                          />
+                        </SimpleGrid>
+                        <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+                          <Select
+                            className="erw-settings-input"
+                            label="Dự án mặc định"
+                            description="Dùng khi câu hỏi không ghi [PROJECT] và channel chưa map."
+                            placeholder="Tự chọn dự án tracked đầu tiên"
+                            data={projectSelectOptions}
+                            value={slackDefaultProject || null}
+                            onChange={(val) => setSlackDefaultProject(val || '')}
+                            clearable
+                            searchable
+                          />
+                          <TextInput
+                            className="erw-settings-input"
+                            label="Email tài khoản ERW dự phòng"
+                            description="Tự map email Slack → ERW; dùng email này nếu không khớp."
+                            placeholder="admin@example.com"
+                            value={slackDefaultUserEmail}
+                            onChange={(e) => setSlackDefaultUserEmail(e.currentTarget.value)}
+                          />
+                        </SimpleGrid>
+                        <TextInput
+                          className="erw-settings-input"
+                          label="Mapping Channel ID → Dự án"
+                          description="Gắn cố định mỗi Slack channel với một dự án (ví dụ: C01234567:DEMO, C07654321:OPS)."
+                          placeholder="C01234567:DEMO, C07654321:OPS"
+                          value={slackChannelProjects}
+                          onChange={(e) => setSlackChannelProjects(e.currentTarget.value)}
+                        />
+                        <Group justify="flex-end" gap="sm">
+                          <Button
+                            type="button"
+                            className="erw-settings-btn-secondary"
+                            leftSection={<IconCheck size={16} />}
+                            loading={isTestingSlackBot}
+                            disabled={!slackBotToken.trim() || isSavingSlackBot}
+                            onClick={handleTestSlackBot}
+                          >
+                            Kiểm tra Bot
+                          </Button>
+                          <Button
+                            type="submit"
+                            className="erw-settings-btn-primary"
+                            leftSection={<IconDeviceFloppy size={18} />}
+                            loading={isSavingSlackBot}
+                          >
+                            Lưu cấu hình Slack Bot
                           </Button>
                         </Group>
                       </Stack>

@@ -244,6 +244,17 @@ export async function testSlackWebhook(slackWebhookUrl) {
 }
 
 /**
+ * Kiểm tra kết nối Slack Bot Token qua auth.test (Admin)
+ * @param {string} [slackBotToken] - Bot Token (xoxb-...) muốn thử (bỏ trống sẽ dùng token đã lưu)
+ */
+export async function testSlackBot(slackBotToken) {
+  return await apiFetch('/api/admin/slack/bot/test', {
+    method: 'POST',
+    body: slackBotToken !== undefined ? { slack_bot_token: slackBotToken } : {},
+  });
+}
+
+/**
  * Kích hoạt chạy lô mô hình tính toán rủi ro ngay lập tức trong tiến trình nền
  */
 export async function runModelBatch() {

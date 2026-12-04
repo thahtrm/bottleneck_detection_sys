@@ -11,7 +11,14 @@ from erw.settings import Settings
 
 _FLOAT_OVERRIDES = ("delay_threshold", "criticality_top_pct")
 _INT_OVERRIDES = ("slack_max_per_hour",)
-_STR_OVERRIDES = ("slack_webhook_url", "web_base_url")
+_STR_OVERRIDES = (
+    "slack_webhook_url",
+    "web_base_url",
+    "slack_bot_token",
+    "slack_signing_secret",
+    "slack_default_project",
+    "slack_default_user_email",
+)
 
 
 def effective_settings(session: Session, settings: Settings) -> Settings:
@@ -28,6 +35,9 @@ def effective_settings(session: Session, settings: Settings) -> Settings:
         raw = get_kv(session, key)
         if raw is not None:
             update[key] = raw
+    raw_ch = get_kv(session, "slack_channel_projects")
+    if raw_ch is not None:
+        update["slack_channel_projects"] = Settings._parse_slack_channel_projects(raw_ch)
     return settings.model_copy(update=update) if update else settings
 
 

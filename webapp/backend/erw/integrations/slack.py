@@ -1,8 +1,11 @@
 from __future__ import annotations
 
+import hashlib
+import hmac
 import logging
+import re
 import time
-from typing import TYPE_CHECKING
+from typing import TYPE_CHECKING, Any
 
 import httpx
 
@@ -84,3 +87,177 @@ def format_alert(spec: AlertSpec, issue: Issue, rs: RiskState, settings: Setting
         lines.append(f"Lý do: {reasons}")
     lines.append(f"<{web}/issues/{issue.key}|Mở trên Early Risk>")
     return "\n".join(lines)
+
+
+SLACK_API_BASE = "https://slack.com/api"
+SLACK_MAX_CHUNK_CHARS = 3500
+_REPORT_MARKER_RE = re.compile(r"\[\[report:(\d+)\]\]")
+_BOLD_MD_RE = re.compile(r"\*\*(.+?)\*\*")
+
+
+def verify_slack_signature(
+    body: bytes,
+    timestamp: str | None,
+    signature: str | None,
+    signing_secret: str,
+    *,
+    now: float | None = None,
+    max_age_seconds: int = 300,
+) -> bool:
+    """Verify Slack Events API v0 HMAC-SHA256 signature and timestamp freshness."""
+    if not signing_secret or not timestamp or not signature:
+        return False
+    try:
+        ts = int(timestamp)
+    except (TypeError, ValueError):
+        return False
+    current = time.time() if now is None else now
+    if abs(current - ts) > max_age_seconds:
+        return False
+    basestring = f"v0:{timestamp}:{body.decode('utf-8', errors='replace')}".encode()
+    expected = "v0=" + hmac.new(signing_secret.encode("utf-8"), basestring, hashlib.sha256).hexdigest()
+    return hmac.compare_digest(expected, signature)
+
+
+def format_reply_for_slack(body: str, settings: Settings) -> str:
+    """Convert ERW chat assistant reply into clean Slack mrkdwn."""
+    text = (body or "").strip()
+    if not text:
+        return "Chưa có phản hồi từ hệ thống."
+    web = (settings.public_base_url or settings.web_base_url or "").rstrip("/")
+
+    def _replace_report(match: re.Match[str]) -> str:
+        rid = match.group(1)
+        if web:
+            return f"<{web}/api/chat/reports/{rid}/download|Báo cáo sức khỏe #{rid}>"
+        return f"Báo cáo sức khỏe #{rid}"
+
+    text = _REPORT_MARKER_RE.sub(_replace_report, text)
+    text = _BOLD_MD_RE.sub(r"*\1*", text)
+    return text
+
+
+def split_slack_chunks(text: str, limit: int = SLACK_MAX_CHUNK_CHARS) -> list[str]:
+    """Split long replies on paragraph/line boundaries to stay under Slack message limits."""
+    clean = (text or "").strip()
+    if len(clean) <= limit:
+        return [clean] if clean else [""]
+    chunks: list[str] = []
+    remaining = clean
+    while len(remaining) > limit:
+        cut = remaining.rfind("\n\n", 0, limit)
+        if cut < limit // 3:
+            cut = remaining.rfind("\n", 0, limit)
+        if cut < limit // 3:
+            cut = remaining.rfind(" ", 0, limit)
+        if cut <= 0:
+            cut = limit
+        chunks.append(remaining[:cut].rstrip())
+        remaining = remaining[cut:].lstrip()
+    if remaining:
+        chunks.append(remaining)
+    return chunks
+
+
+class SlackBotClient:
+    """Minimal Slack Web API client using a Bot User OAuth Token (xoxb-...)."""
+
+    def __init__(
+        self,
+        bot_token: str,
+        *,
+        http: httpx.Client | None = None,
+        backoff: float = 1.0,
+        api_base: str = SLACK_API_BASE,
+    ) -> None:
+        self.bot_token = bot_token
+        self._http = http or httpx.Client(timeout=15)
+        self._backoff = backoff
+        self._api_base = api_base.rstrip("/")
+        self._email_cache: dict[str, tuple[float, str | None]] = {}
+
+    def _headers(self) -> dict[str, str]:
+        return {"Authorization": f"Bearer {self.bot_token}"}
+
+    def _call(
+        self,
+        http_method: str,
+        api_method: str,
+        *,
+        json_body: dict[str, Any] | None = None,
+        params: dict[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        url = f"{self._api_base}/{api_method}"
+        last = ""
+        for attempt in range(MAX_ATTEMPTS):
+            try:
+                resp = self._http.request(
+                    http_method,
+                    url,
+                    headers=self._headers(),
+                    json=json_body,
+                    params=params,
+                )
+            except httpx.TransportError as exc:
+                last = f"transport error: {exc}"
+                delay = self._backoff * (attempt + 1)
+            else:
+                if resp.status_code == 429:
+                    retry_after = float(resp.headers.get("Retry-After", "1") or "1")
+                    last = f"HTTP 429 rate limited (Retry-After={retry_after}s)"
+                    delay = retry_after if self._backoff else 0.0
+                elif resp.status_code >= 500:
+                    last = f"HTTP {resp.status_code}: {resp.text[:200]}"
+                    delay = self._backoff * (attempt + 1)
+                elif resp.status_code >= 400:
+                    raise SlackError(f"Slack API {api_method} HTTP {resp.status_code}: {resp.text[:200]}")
+                else:
+                    try:
+                        data = resp.json()
+                    except ValueError as exc:
+                        raise SlackError(f"Slack API {api_method} invalid JSON") from exc
+                    if not isinstance(data, dict):
+                        raise SlackError(f"Slack API {api_method} unexpected response")
+                    if not data.get("ok"):
+                        raise SlackError(f"Slack API {api_method} error: {data.get('error', 'unknown')}")
+                    return data
+            if attempt < MAX_ATTEMPTS - 1 and delay:
+                time.sleep(delay)
+        raise SlackError(f"Slack API {api_method} failed after {MAX_ATTEMPTS} attempts: {last}")
+
+    def post_message(
+        self,
+        channel: str,
+        text: str,
+        *,
+        thread_ts: str | None = None,
+    ) -> dict[str, Any]:
+        payload: dict[str, Any] = {"channel": channel, "text": text}
+        if thread_ts:
+            payload["thread_ts"] = thread_ts
+        return self._call("POST", "chat.postMessage", json_body=payload)
+
+    def update_message(self, channel: str, ts: str, text: str) -> dict[str, Any]:
+        return self._call("POST", "chat.update", json_body={"channel": channel, "ts": ts, "text": text})
+
+    def auth_test(self) -> dict[str, Any]:
+        return self._call("POST", "auth.test")
+
+    def get_user_email(self, user_id: str, *, cache_ttl: float = 600.0) -> str | None:
+        if not user_id:
+            return None
+        now = time.monotonic()
+        cached = self._email_cache.get(user_id)
+        if cached is not None and (now - cached[0]) < cache_ttl:
+            return cached[1]
+        try:
+            data = self._call("GET", "users.info", params={"user": user_id})
+        except SlackError as exc:
+            log.warning("Slack users.info failed for %s: %s", user_id, exc)
+            return None
+        user_obj = data.get("user") if isinstance(data.get("user"), dict) else {}
+        profile = user_obj.get("profile") if isinstance(user_obj.get("profile"), dict) else {}
+        email = profile.get("email")
+        result = email.strip() if isinstance(email, str) and email.strip() else None
+        self._email_cache[user_id] = (now, result)
+        return result
