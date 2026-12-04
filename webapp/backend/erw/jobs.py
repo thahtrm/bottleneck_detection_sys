@@ -255,15 +255,19 @@ def _digest_body(now: datetime) -> None:
     from erw.integrations.slack import SlackSender
     from erw.pipeline.alerts import AlertSpec, flush_pending, notify
     from erw.pipeline.digest import build_digest
+    from erw.runtime_config import effective_settings
 
-    sender = SlackSender(_settings.slack_webhook_url) if _settings.slack_webhook_url else None
-    date_iso = now.astimezone(ZoneInfo(_settings.tz)).date().isoformat()
-    for project in _settings.jira_projects:
+    with SessionLocal(bind=_engine) as session:
+        eff = effective_settings(session, _settings)
+
+    sender = SlackSender(eff.slack_webhook_url) if eff.slack_webhook_url else None
+    date_iso = now.astimezone(ZoneInfo(eff.tz)).date().isoformat()
+    for project in eff.jira_projects:
         try:
             with SessionLocal(bind=_engine) as session:
-                text = build_digest(session, project, now, _settings)
+                text = build_digest(session, project, now, eff)
                 spec = AlertSpec("digest", None, project, None, f"digest:{project}:{date_iso}")
-                status = notify(session, spec, text, sender, now, _settings.slack_max_per_hour)
+                status = notify(session, spec, text, sender, now, eff.slack_max_per_hour)
                 session.commit()
                 log.info("digest %s: %s", project, status)
         except Exception:
@@ -271,7 +275,7 @@ def _digest_body(now: datetime) -> None:
 
     try:
         with SessionLocal(bind=_engine) as session:
-            flushed = flush_pending(session, sender, now, _settings.slack_max_per_hour)
+            flushed = flush_pending(session, sender, now, eff.slack_max_per_hour)
             session.commit()
             if flushed:
                 log.info("flushed %d pending notifications", flushed)

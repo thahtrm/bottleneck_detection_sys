@@ -10,6 +10,7 @@ from erw.pipeline.chat_narrate import (
     narrate_chat_facts,
     narrate_payloads,
     payload_allowlists,
+    synthesize_chat_reply,
     validate_chat_narration,
 )
 from erw.pipeline.chat_tools import run_tool
@@ -106,3 +107,37 @@ def test_assignee_template_fallback_omits_repeated_name(session, settings: Setti
     assert bullets
     assert all("Lan" not in ln for ln in bullets)
     assert "assignee" not in result.facts.casefold()
+
+
+def test_synthesize_chat_reply_handles_single_issue_naturally(session, settings: Settings):
+    _seed_lan_load(session)
+    result = run_tool(session, "lookup_issue", {}, "DEMO", NOW, settings, user_text="Tình hình DEMO-1 thế nào?")
+    settings = settings.model_copy(update={"ollama_url": "http://ollama.test"})
+    natural = "DEMO-1 hiện đang ở mức rủi ro Cao và đến hạn ngày mai, do Lan phụ trách. Bạn nên trao đổi sớm với Lan để chốt phương án xử lý trong 1–2 ngày tới."
+
+    with patch("erw.pipeline.chat_narrate.call_ollama_chat_text", return_value=natural) as mock_llm:
+        out = synthesize_chat_reply(
+            user_text="Tình hình DEMO-1 thế nào?",
+            results=[result],
+            allowed_keys=result.allowed_keys,
+            settings=settings,
+        )
+    assert out == natural
+    assert mock_llm.call_count == 1
+    assert "Tình hình DEMO-1 thế nào?" in mock_llm.call_args.args[0]
+
+
+def test_synthesize_chat_reply_rejects_invented_issue_key(session, settings: Settings):
+    _seed_lan_load(session)
+    result = run_tool(session, "lookup_issue", {}, "DEMO", NOW, settings, user_text="DEMO-1")
+    settings = settings.model_copy(update={"ollama_url": "http://ollama.test"})
+    bad = "DEMO-1 đang bị ảnh hưởng bởi DEMO-999."
+
+    with patch("erw.pipeline.chat_narrate.call_ollama_chat_text", return_value=bad):
+        out = synthesize_chat_reply(
+            user_text="DEMO-1",
+            results=[result],
+            allowed_keys=result.allowed_keys,
+            settings=settings,
+        )
+    assert out is None

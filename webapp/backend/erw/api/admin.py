@@ -15,6 +15,7 @@ from erw.auth import hash_password, require_admin
 from erw.db import get_session, utcnow
 from erw.demo.seed import seed_demo_data
 from erw.integrations.local_jira import LocalJiraService
+from erw.integrations.slack import SlackError, SlackSender
 from erw.kv import get_kv, set_kv
 from erw.ml.batch import _batch_lock
 from erw.models import (
@@ -59,12 +60,32 @@ class AdminSettingsResponse(BaseModel):
     criticality_top_pct: float
     model_mode: str
     tracked_projects: list[str]
+    slack_webhook_url: str = ""
+    slack_max_per_hour: int = 20
+    web_base_url: str = ""
 
 
 class AdminSettingsUpdate(BaseModel):
     delay_threshold: float | None = None
     criticality_top_pct: float | None = None
     llm_model: str | None = None
+    slack_webhook_url: str | None = None
+    slack_max_per_hour: int | None = None
+    web_base_url: str | None = None
+
+
+class SlackTestRequest(BaseModel):
+    slack_webhook_url: str | None = None
+
+
+def _validate_slack_webhook_url(raw: str) -> str:
+    url = raw.strip()
+    if url and not (url.startswith("https://") or url.startswith("http://")):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Slack Webhook URL phải bắt đầu bằng https:// hoặc http://",
+        )
+    return url
 
 
 def _build_settings_response(session: Session, settings: Settings) -> AdminSettingsResponse:
@@ -98,6 +119,9 @@ def _build_settings_response(session: Session, settings: Settings) -> AdminSetti
         criticality_top_pct=effective.criticality_top_pct,
         model_mode=settings.model_mode,
         tracked_projects=tracked_projects,
+        slack_webhook_url=effective.slack_webhook_url,
+        slack_max_per_hour=effective.slack_max_per_hour,
+        web_base_url=effective.web_base_url,
     )
 
 
@@ -125,8 +149,47 @@ def update_settings_endpoint(
         set_kv(session, "criticality_top_pct", str(body.criticality_top_pct))
     if body.llm_model is not None:
         set_kv(session, "llm_model", str(body.llm_model))
+    if body.slack_webhook_url is not None:
+        clean_url = _validate_slack_webhook_url(body.slack_webhook_url)
+        set_kv(session, "slack_webhook_url", clean_url)
+    if body.slack_max_per_hour is not None:
+        if body.slack_max_per_hour < 1 or body.slack_max_per_hour > 500:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Giới hạn Slack mỗi giờ phải từ 1 đến 500",
+            )
+        set_kv(session, "slack_max_per_hour", str(body.slack_max_per_hour))
+    if body.web_base_url is not None:
+        clean_web = _validate_slack_webhook_url(body.web_base_url).rstrip("/")
+        set_kv(session, "web_base_url", clean_web)
     session.commit()
     return _build_settings_response(session, settings)
+
+
+@admin_router.post("/slack/test")
+@admin_router.post("/slack/test/", include_in_schema=False)
+def test_slack_endpoint(
+    body: SlackTestRequest | None = None,
+    user: User = Depends(require_admin),
+    session: Session = Depends(get_session),
+    settings: Settings = Depends(get_settings),
+) -> dict[str, Any]:
+    effective = effective_settings(session, settings)
+    raw_url = body.slack_webhook_url if (body is not None and body.slack_webhook_url is not None) else effective.slack_webhook_url
+    url = _validate_slack_webhook_url(raw_url or "")
+    if not url:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Chưa cấu hình Slack Webhook URL",
+        )
+    try:
+        SlackSender(url, backoff=0).post("[ERW] Kiểm tra kết nối Slack thành công từ trang Cài đặt.")
+    except SlackError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail=f"Gửi thử Slack thất bại: {exc}",
+        ) from exc
+    return {"ok": True, "message": "Đã gửi tin nhắn kiểm tra tới Slack."}
 
 
 @admin_router.post("/run-batch", status_code=status.HTTP_202_ACCEPTED)

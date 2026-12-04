@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from erw.db import SessionLocal, utcnow
 from erw.integrations.llm import call_ollama_chat, submit_to_llm_executor
+from erw.kv import get_kv
 from erw.models import ChatAgentRun, ChatMessage, Issue, RiskState
 from erw.pipeline.chat_memory import (
     format_memories_for_prompt,
@@ -18,7 +19,7 @@ from erw.pipeline.chat_memory import (
     write_episode,
 )
 from erw.pipeline.chat_rag import format_rag_for_prompt, retrieve
-from erw.pipeline.chat_narrate import narrate_chat_facts
+from erw.pipeline.chat_narrate import narrate_chat_facts, synthesize_chat_reply
 from erw.pipeline.chat_recommend import (
     FAILED_RECOMMENDATION,
     recommendation_from_stored,
@@ -27,6 +28,7 @@ from erw.pipeline.chat_recommend import (
 from erw.pipeline.chat_tools import (
     BOARD_TOOLS,
     FOUNDATION_TOOLS,
+    REPORT_MARKER_RE,
     REPORT_TOOLS,
     ToolResult,
     board_tool_succeeded,
@@ -179,22 +181,30 @@ def run_agent_turn(
     session.add(run)
     session.flush()
 
+    kv_llm = get_kv(session, "llm_model")
+    if kv_llm:
+        settings = settings.model_copy(update={"llm_model": kv_llm})
+
     hint = tool_hint(text, project_key)
     attached_report_id = extract_attached_report_id(text)
     memories = load_user_project_memory(session, user_id, project_key)
     session_msgs = load_session_messages(session, user_id, project_key, limit=settings.agent_session_limit)
     rag_chunks = retrieve(session, text, project_key, settings, k=4)
     system = _agent_system(hint)
-    context_parts = [
-        format_memories_for_prompt(memories),
-        format_rag_for_prompt(rag_chunks),
-        "Hội thoại gần:",
-    ]
+    memories_text = format_memories_for_prompt(memories)
+    rag_text = format_rag_for_prompt(rag_chunks)
+    history_lines: list[str] = []
     for row in session_msgs:
         if row.id == message_id:
             continue
-        context_parts.append(f"{row.kind}: {row.body[:500]}")
-    context_parts.append(f"user: {text}")
+        history_lines.append(f"{row.kind}: {row.body[:500]}")
+    context_parts = [
+        memories_text,
+        rag_text,
+        "Hội thoại gần:",
+        *history_lines,
+        f"user: {text}",
+    ]
     context_blob = "\n".join(p for p in context_parts if p)
 
     results: list[ToolResult] = []
@@ -319,11 +329,7 @@ def run_agent_turn(
             steps.append({"step": "ensure", "tool": "get_issue_suggestion", "ok": sug.ok})
 
     needs_board = hint is not None and hint in (BOARD_TOOLS | REPORT_TOOLS)
-    # Option A templates first; Option B constrained narrate replaces when validate OK.
     facts = render_facts_from_tool_results(results)
-    narrated = narrate_chat_facts(results, settings, client)
-    if narrated:
-        facts = narrated
     allowed = union_allowed_keys(results)
     rag_only = bool(rag_chunks) and not needs_board and not board_tool_succeeded(results)
 
@@ -334,27 +340,68 @@ def run_agent_turn(
         body = OUT_OF_SCOPE
         status = "skipped"
     elif rag_only and not facts:
-        cites = "\n".join(f"[source: {c.source_uri}] {c.text.strip()[:400]}" for c in rag_chunks[:3])
-        body = cites or OUT_OF_SCOPE
-        status = "skipped"
+        synthesized = synthesize_chat_reply(
+            user_text=text,
+            results=[],
+            allowed_keys=allowed,
+            settings=settings,
+            rag_context=rag_text,
+            memories_context=memories_text,
+            recent_history=history_lines,
+            client=client,
+        )
+        if synthesized:
+            body = synthesized
+            status = "ready"
+        else:
+            cites = "\n".join(f"[source: {c.source_uri}] {c.text.strip()[:400]}" for c in rag_chunks[:3])
+            body = cites or OUT_OF_SCOPE
+            status = "skipped"
     else:
         if not facts and needs_board:
             body = NO_BOARD_DATA
             status = "skipped"
         else:
-            body = facts or OUT_OF_SCOPE
-            if any(r.ok and r.skip_recommendation for r in results if r.name in BOARD_TOOLS | REPORT_TOOLS):
-                status = "skipped"
+            synthesized = synthesize_chat_reply(
+                user_text=text,
+                results=results,
+                allowed_keys=allowed,
+                settings=settings,
+                rag_context=rag_text,
+                memories_context=memories_text,
+                recent_history=history_lines,
+                client=client,
+            )
+            if synthesized:
+                # Preserve [[report:ID]] markers so report preview cards stay attached.
+                for marker in REPORT_MARKER_RE.findall(facts):
+                    tag = f"[[report:{marker}]]"
+                    if tag not in synthesized:
+                        synthesized = f"{synthesized.rstrip()}\n{tag}"
+                body = synthesized
+                facts = synthesized
+                status = (
+                    "skipped"
+                    if any(r.ok and r.skip_recommendation for r in results if r.name in BOARD_TOOLS | REPORT_TOOLS)
+                    else "ready"
+                )
             else:
-                rec_text, rec_status = _compose_recommendation(session, results, allowed, settings, client)
-                if rec_status == "ready" and rec_text:
-                    body = _with_recommendation(body, rec_text)
-                    status = "ready"
-                elif rec_status == "failed":
-                    body = _with_recommendation(body, FAILED_RECOMMENDATION)
-                    status = "failed"
-                else:
+                narrated = narrate_chat_facts(results, settings, client)
+                if narrated:
+                    facts = narrated
+                body = facts or OUT_OF_SCOPE
+                if any(r.ok and r.skip_recommendation for r in results if r.name in BOARD_TOOLS | REPORT_TOOLS):
                     status = "skipped"
+                else:
+                    rec_text, rec_status = _compose_recommendation(session, results, allowed, settings, client)
+                    if rec_status == "ready" and rec_text:
+                        body = _with_recommendation(body, rec_text)
+                        status = "ready"
+                    elif rec_status == "failed":
+                        body = _with_recommendation(body, FAILED_RECOMMENDATION)
+                        status = "failed"
+                    else:
+                        status = "skipped"
 
     message.body = body
     message.recommendation_status = status

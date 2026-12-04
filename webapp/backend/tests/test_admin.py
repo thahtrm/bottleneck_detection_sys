@@ -149,6 +149,53 @@ def test_post_settings_updates_kv_and_reflects_in_get(client, auth_users, settin
     assert part_data["llm_model"] == "llama3:8b"
 
 
+def test_post_settings_slack_config_and_test_endpoint(client, auth_users, settings, monkeypatch):
+    _login(client, auth_users["admin"], settings)
+
+    # Reject invalid URL
+    bad_resp = client.post("/api/admin/settings", json={"slack_webhook_url": "not-a-url"})
+    assert bad_resp.status_code == 400
+
+    # Save valid Slack settings
+    url = "https://hooks.slack.com/services/T000/B000/SECRET"
+    resp = client.post(
+        "/api/admin/settings",
+        json={"slack_webhook_url": f"  {url}  ", "slack_max_per_hour": 35},
+    )
+    assert resp.status_code == 200
+    data = resp.json()
+    assert data["slack_webhook_url"] == url
+    assert data["slack_max_per_hour"] == 35
+
+    # System status reflects KV-backed Slack config
+    status_resp = client.get("/api/chat/system-status")
+    assert status_resp.status_code == 200
+    assert status_resp.json()["slack_webhook_configured"] is True
+    assert status_resp.json()["slack_max_per_hour"] == 35
+
+    # Test Slack endpoint sends via SlackSender
+    sent = []
+
+    class FakeSender:
+        def __init__(self, target_url, **kwargs):
+            self.target_url = target_url
+
+        def post(self, text):
+            sent.append((self.target_url, text))
+
+    monkeypatch.setattr("erw.api.admin.SlackSender", FakeSender)
+    test_resp = client.post("/api/admin/slack/test", json={})
+    assert test_resp.status_code == 200
+    assert test_resp.json()["ok"] is True
+    assert len(sent) == 1 and sent[0][0] == url
+
+    # Clearing URL disconnects Slack
+    clear_resp = client.post("/api/admin/settings", json={"slack_webhook_url": ""})
+    assert clear_resp.status_code == 200
+    assert clear_resp.json()["slack_webhook_url"] == ""
+    assert client.get("/api/chat/system-status").json()["slack_webhook_configured"] is False
+
+
 # ---------------------------------------------------------------------------
 # 3. POST /api/admin/run-batch
 # ---------------------------------------------------------------------------

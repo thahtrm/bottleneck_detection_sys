@@ -222,13 +222,24 @@ export async function confirmAction(actionId, expectedUpdated) {
 }
 
 /**
- * Cập nhật cấu hình quản trị hệ thống (ngưỡng trễ hạn, ngưỡng quan trọng, LLM model)
- * @param {Object} data - { delay_threshold, criticality_top_pct, llm_model }
+ * Cập nhật cấu hình quản trị hệ thống (ngưỡng trễ hạn, ngưỡng quan trọng, LLM model, Slack)
+ * @param {Object} data - { delay_threshold, criticality_top_pct, llm_model, slack_webhook_url, slack_max_per_hour }
  */
 export async function updateAdminSettings(data) {
   return await apiFetch('/api/admin/settings', {
     method: 'POST',
     body: data,
+  });
+}
+
+/**
+ * Gửi tin nhắn kiểm tra kết nối Slack Webhook (Admin)
+ * @param {string} [slackWebhookUrl] - Webhook URL muốn thử (bỏ trống sẽ dùng URL đã lưu)
+ */
+export async function testSlackWebhook(slackWebhookUrl) {
+  return await apiFetch('/api/admin/slack/test', {
+    method: 'POST',
+    body: slackWebhookUrl !== undefined ? { slack_webhook_url: slackWebhookUrl } : {},
   });
 }
 

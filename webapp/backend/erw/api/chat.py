@@ -400,17 +400,20 @@ def get_system_status(
     settings: Settings = Depends(get_settings),
 ) -> dict:
     """Read-only Settings § LLM / Slack status for PM+admin (no secrets)."""
+    from erw.runtime_config import effective_settings
+
+    eff = effective_settings(session, settings)
     kv_llm = get_kv(session, "llm_model")
     return {
-        "tz": settings.tz,
-        "llm_model": kv_llm if kv_llm is not None else settings.llm_model,
-        "embed_model": settings.embed_model,
-        "ollama_url_configured": bool(settings.ollama_url),
-        "ollama_reachable": _ollama_reachable(settings),
-        "rag_index_present": _rag_index_present(settings),
-        "slack_webhook_configured": bool(settings.slack_webhook_url),
-        "digest_time": settings.digest_time,
-        "slack_max_per_hour": settings.slack_max_per_hour if user.is_admin else None,
+        "tz": eff.tz,
+        "llm_model": kv_llm if kv_llm is not None else eff.llm_model,
+        "embed_model": eff.embed_model,
+        "ollama_url_configured": bool(eff.ollama_url),
+        "ollama_reachable": _ollama_reachable(eff),
+        "rag_index_present": _rag_index_present(eff),
+        "slack_webhook_configured": bool(eff.slack_webhook_url),
+        "digest_time": eff.digest_time,
+        "slack_max_per_hour": eff.slack_max_per_hour if user.is_admin else None,
         "bubble_enabled": get_bubble_enabled(session, user.id),
     }
 

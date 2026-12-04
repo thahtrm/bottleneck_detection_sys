@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 from erw.ingest.sync import sync_issue
 from erw.integrations.jira import match_transition
 from erw.integrations.slack import SlackSender
+from erw.runtime_config import effective_settings
 from erw.models import Action, User
 
 if TYPE_CHECKING:
@@ -146,12 +147,13 @@ def execute_action(
     }
 
     # Slack notification
+    eff = effective_settings(session, settings)
     proj = issue_key.split("-")[0]
-    web_base = settings.web_base_url.rstrip("/")
+    web_base = eff.web_base_url.rstrip("/")
     text = f"[Đã xử lý] [{proj}] <{web_base}/issues/{issue_key}|{issue_key}> đã được cập nhật bởi PM {confirmed_by_user.name}."
     slack = sender
-    if slack is None and settings.slack_webhook_url:
-        slack = SlackSender(settings.slack_webhook_url)
+    if slack is None and eff.slack_webhook_url:
+        slack = SlackSender(eff.slack_webhook_url)
     if slack is not None:
         try:
             slack.post(text)

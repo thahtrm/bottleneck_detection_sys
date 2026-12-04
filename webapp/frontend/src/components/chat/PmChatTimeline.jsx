@@ -1,6 +1,6 @@
 import React, { useEffect, useRef } from 'react';
 import { Button, Group, ScrollArea, Stack, Text } from '@mantine/core';
-import { pinChatToLatest, splitChatText } from '../pmChatText';
+import { parseChatBlocks, parseInlineMarkdown, pinChatToLatest } from '../pmChatText';
 
 const FAILED_LINE = 'Chưa tạo được đề xuất bám dữ liệu.';
 const PENDING_LINE = 'Đang trả lời…';
@@ -10,55 +10,117 @@ const KIND_LABEL = {
   report: 'Báo cáo',
   urgent: 'Việc gấp',
 };
-const REPORT_MARK = /\[\[report:(\d+)\]\]/g;
 
-function splitWithReports(body) {
-  const parts = [];
-  let last = 0;
-  const text = String(body || '');
-  for (const match of text.matchAll(REPORT_MARK)) {
-    if (match.index > last) parts.push({ type: 'text', text: text.slice(last, match.index) });
-    parts.push({ type: 'report', id: Number(match[1]) });
-    last = match.index + match[0].length;
-  }
-  if (last < text.length) parts.push({ type: 'text', text: text.slice(last) });
-  return parts.length ? parts : [{ type: 'text', text }];
+function renderLeafTokens(tokens, prefix, onOpenIssue, onOpenReport) {
+  return tokens.map((part, idx) => {
+    const key = `${prefix}-${idx}`;
+    if (part.type === 'issue') {
+      return (
+        <Button
+          key={`${part.key}-${key}`}
+          variant="subtle"
+          size="compact-xs"
+          className="pm-chat-link-btn"
+          onClick={() => onOpenIssue?.(part.key)}
+        >
+          {part.key}
+        </Button>
+      );
+    }
+    if (part.type === 'report') {
+      return (
+        <button
+          key={`r-${part.id}-${key}`}
+          type="button"
+          className="pm-chat-report-chip"
+          onClick={() => onOpenReport?.(part.id)}
+        >
+          Xem báo cáo #{part.id}
+        </button>
+      );
+    }
+    if (part.type === 'code') {
+      return (
+        <code
+          key={key}
+          style={{
+            fontFamily: 'ui-monospace, SFMono-Regular, Menlo, monospace',
+            fontSize: '0.9em',
+            padding: '1px 5px',
+            borderRadius: 4,
+            background: 'rgba(15, 23, 42, 0.06)',
+          }}
+        >
+          {part.text}
+        </code>
+      );
+    }
+    if (part.type === 'strong') {
+      return (
+        <strong key={key}>
+          {renderLeafTokens(part.children, `${key}-b`, onOpenIssue, onOpenReport)}
+        </strong>
+      );
+    }
+    if (part.type === 'em') {
+      return (
+        <em key={key}>
+          {renderLeafTokens(part.children, `${key}-i`, onOpenIssue, onOpenReport)}
+        </em>
+      );
+    }
+    return <React.Fragment key={key}>{part.text}</React.Fragment>;
+  });
 }
 
 function MessageBody({ body, onOpenIssue, onOpenReport }) {
-  const chunks = splitWithReports(body);
+  const blocks = parseChatBlocks(body);
   return (
-    <Text className="pm-chat-body" style={{ whiteSpace: 'pre-wrap' }}>
-      {chunks.map((chunk, index) => {
-        if (chunk.type === 'report') {
+    <div className="pm-chat-body">
+      {blocks.map((block, bIdx) => {
+        const key = `blk-${bIdx}`;
+        const mb = bIdx < blocks.length - 1 ? 8 : 0;
+        if (block.type === 'heading') {
           return (
-            <button
-              key={`r-${chunk.id}-${index}`}
-              type="button"
-              className="pm-chat-report-chip"
-              onClick={() => onOpenReport?.(chunk.id)}
-            >
-              Xem báo cáo #{chunk.id}
-            </button>
+            <div key={key} style={{ fontWeight: 700, marginBottom: mb, fontSize: block.level === 1 ? '1.05em' : '1em' }}>
+              {renderLeafTokens(parseInlineMarkdown(block.text), key, onOpenIssue, onOpenReport)}
+            </div>
           );
         }
-        return splitChatText(chunk.text).map((part, partIndex) =>
-          part.type === 'issue' ? (
-            <Button
-              key={`${part.key}-${index}-${partIndex}`}
-              variant="subtle"
-              size="compact-xs"
-              className="pm-chat-link-btn"
-              onClick={() => onOpenIssue(part.key)}
-            >
-              {part.key}
-            </Button>
-          ) : (
-            <React.Fragment key={`${index}-${partIndex}`}>{part.text}</React.Fragment>
-          ),
+        if (block.type === 'ul') {
+          return (
+            <ul key={key} style={{ margin: `0 0 ${mb}px 0`, paddingLeft: 20 }}>
+              {block.items.map((item, iIdx) => (
+                <li key={`${key}-${iIdx}`} style={{ marginBottom: iIdx < block.items.length - 1 ? 4 : 0 }}>
+                  {renderLeafTokens(parseInlineMarkdown(item), `${key}-${iIdx}`, onOpenIssue, onOpenReport)}
+                </li>
+              ))}
+            </ul>
+          );
+        }
+        if (block.type === 'ol') {
+          return (
+            <ol key={key} style={{ margin: `0 0 ${mb}px 0`, paddingLeft: 20 }}>
+              {block.items.map((item, iIdx) => (
+                <li key={`${key}-${iIdx}`} style={{ marginBottom: iIdx < block.items.length - 1 ? 4 : 0 }}>
+                  {renderLeafTokens(parseInlineMarkdown(item), `${key}-${iIdx}`, onOpenIssue, onOpenReport)}
+                </li>
+              ))}
+            </ol>
+          );
+        }
+        return (
+          <div key={key} style={{ marginBottom: mb }}>
+            {block.lines.map((line, lIdx) => (
+              <React.Fragment key={`${key}-${lIdx}`}>
+                {renderLeafTokens(parseInlineMarkdown(line), `${key}-${lIdx}`, onOpenIssue, onOpenReport)}
+                {lIdx < block.lines.length - 1 ? <br /> : null}
+              </React.Fragment>
+            ))}
+          </div>
         );
       })}
-    </Text>
+    </div>
   );
 }
 

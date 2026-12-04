@@ -10,6 +10,7 @@ import {
   Group,
   Loader,
   NumberInput,
+  PasswordInput,
   SimpleGrid,
   Stack,
   Switch,
@@ -31,6 +32,7 @@ import {
   IconMessageCircle,
   IconPlayerPlay,
   IconRefresh,
+  IconSend,
   IconServer,
   IconSettings,
   IconUser,
@@ -46,6 +48,7 @@ import {
   getChatSystemStatus,
   getProjects,
   runModelBatch,
+  testSlackWebhook,
   updateAdminSettings,
 } from '../api/client';
 import '../styles/kaggleTokens.css';
@@ -142,8 +145,15 @@ export default function Settings({
   const [delayThreshold, setDelayThreshold] = useState(0.55);
   const [criticalityTopPct, setCriticalityTopPct] = useState(0.05);
   const [llmModel, setLlmModel] = useState('gemma4:e4b');
+  const [slackWebhookUrl, setSlackWebhookUrl] = useState('');
+  const [slackMaxPerHourInput, setSlackMaxPerHourInput] = useState(20);
+  const [webBaseUrl, setWebBaseUrl] = useState(
+    typeof window !== 'undefined' ? window.location.origin : ''
+  );
   const [isRunningBatch, setIsRunningBatch] = useState(false);
   const [isSavingSettings, setIsSavingSettings] = useState(false);
+  const [isSavingSlack, setIsSavingSlack] = useState(false);
+  const [isTestingSlack, setIsTestingSlack] = useState(false);
 
   useEffect(() => {
     if (!adminSettings) return;
@@ -154,6 +164,15 @@ export default function Settings({
       setCriticalityTopPct(Number(adminSettings.criticality_top_pct));
     }
     if (adminSettings.llm_model) setLlmModel(String(adminSettings.llm_model));
+    if (adminSettings.slack_webhook_url !== undefined && adminSettings.slack_webhook_url !== null) {
+      setSlackWebhookUrl(String(adminSettings.slack_webhook_url));
+    }
+    if (adminSettings.slack_max_per_hour !== undefined && adminSettings.slack_max_per_hour !== null) {
+      setSlackMaxPerHourInput(Number(adminSettings.slack_max_per_hour));
+    }
+    if (adminSettings.web_base_url) {
+      setWebBaseUrl(String(adminSettings.web_base_url));
+    }
   }, [adminSettings]);
 
   const handleRunBatch = async () => {
@@ -216,6 +235,61 @@ export default function Settings({
       });
     } finally {
       setIsSavingSettings(false);
+    }
+  };
+
+  const handleSaveSlack = async (e) => {
+    if (e?.preventDefault) e.preventDefault();
+    setIsSavingSlack(true);
+    try {
+      await updateAdminSettings({
+        slack_webhook_url: String(slackWebhookUrl).trim(),
+        slack_max_per_hour: Number(slackMaxPerHourInput) || 20,
+        web_base_url: String(webBaseUrl).trim(),
+      });
+      notifications.show({
+        title: 'Đã lưu cấu hình Slack',
+        message: String(slackWebhookUrl).trim()
+          ? 'Đã cập nhật Slack Webhook URL và giới hạn gửi.'
+          : 'Đã ngắt kết nối Slack Webhook.',
+        color: 'teal',
+        icon: <IconCheck size={18} />,
+      });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['admin-settings'] }),
+        queryClient.invalidateQueries({ queryKey: ['chat-system-status'] }),
+      ]);
+    } catch (err) {
+      notifications.show({
+        title: 'Lưu cấu hình Slack thất bại',
+        message: err.message || 'Không thể lưu cấu hình Slack.',
+        color: 'red',
+        icon: <IconAlertCircle size={18} />,
+      });
+    } finally {
+      setIsSavingSlack(false);
+    }
+  };
+
+  const handleTestSlack = async () => {
+    setIsTestingSlack(true);
+    try {
+      const res = await testSlackWebhook(String(slackWebhookUrl).trim());
+      notifications.show({
+        title: 'Kết nối Slack thành công',
+        message: res?.message || 'Đã gửi tin nhắn kiểm tra tới Slack.',
+        color: 'teal',
+        icon: <IconCheck size={18} />,
+      });
+    } catch (err) {
+      notifications.show({
+        title: 'Gửi thử Slack thất bại',
+        message: err.message || 'Không thể gửi tin nhắn tới Slack Webhook.',
+        color: 'red',
+        icon: <IconAlertCircle size={18} />,
+      });
+    } finally {
+      setIsTestingSlack(false);
     }
   };
 
@@ -469,13 +543,71 @@ export default function Settings({
                     <Text className="erw-settings-label">Digest time</Text>
                     <Text className="erw-settings-body">{digestTime}</Text>
                   </div>
-                  {isAdmin && slackMaxPerHour != null && (
+                  {!isAdmin && slackMaxPerHour != null && (
                     <div className="erw-settings-field">
                       <Text className="erw-settings-label">Slack max / hour</Text>
                       <Text className="erw-settings-body">{slackMaxPerHour}</Text>
                     </div>
                   )}
                 </SimpleGrid>
+
+                {isAdmin && (
+                  <>
+                    <Divider my="xs" label="Cấu hình Slack (không cần .env)" labelPosition="left" />
+                    <form onSubmit={handleSaveSlack}>
+                      <Stack gap="md">
+                        <PasswordInput
+                          className="erw-settings-input"
+                          label="Slack Incoming Webhook URL"
+                          description="Tạo tại api.slack.com/apps → Incoming Webhooks. Để trống và lưu để ngắt kết nối."
+                          placeholder="https://hooks.slack.com/services/..."
+                          value={slackWebhookUrl}
+                          onChange={(e) => setSlackWebhookUrl(e.currentTarget.value)}
+                        />
+                        <NumberInput
+                          className="erw-settings-input"
+                          label="Giới hạn tin nhắn Slack / giờ"
+                          description="Mặc định: 20 (từ 1 đến 500)"
+                          value={slackMaxPerHourInput}
+                          onChange={(val) => setSlackMaxPerHourInput(val === '' ? 20 : Number(val))}
+                          min={1}
+                          max={500}
+                          step={1}
+                          required
+                        />
+                        <TextInput
+                          className="erw-settings-input"
+                          label="Public App Origin (URL mở từ Slack)"
+                          description="Link 'Mở trên Early Risk' trong tin nhắn Slack sẽ trỏ tới domain này."
+                          placeholder="https://your-domain.ngrok-free.app"
+                          value={webBaseUrl}
+                          onChange={(e) => setWebBaseUrl(e.currentTarget.value)}
+                        />
+                        <Group justify="flex-end" gap="sm">
+                          <Button
+                            type="button"
+                            className="erw-settings-btn-secondary"
+                            leftSection={<IconSend size={16} />}
+                            loading={isTestingSlack}
+                            disabled={!slackWebhookUrl.trim() || isSavingSlack}
+                            onClick={handleTestSlack}
+                          >
+                            Gửi thử
+                          </Button>
+                          <Button
+                            type="submit"
+                            className="erw-settings-btn-primary"
+                            leftSection={<IconDeviceFloppy size={18} />}
+                            loading={isSavingSlack}
+                          >
+                            Lưu cấu hình Slack
+                          </Button>
+                        </Group>
+                      </Stack>
+                    </form>
+                  </>
+                )}
+
                 <Text className="erw-settings-meta">
                   Báo cáo chat vẫn vào timeline theo lịch của bạn. Agent không gửi Slack từ hội thoại.
                 </Text>

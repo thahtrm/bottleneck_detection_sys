@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 
 from erw.domain.types import Level
 from erw.integrations.slack import SlackSender, format_alert
+from erw.runtime_config import effective_settings
 from erw.models import Issue, Notification, RiskState
 from erw.pipeline.chat_urgent import insert_urgent_messages
 from erw.pipeline.evaluate import RiskChange
@@ -125,8 +126,9 @@ def flush_pending(
 def dispatch(
     session: Session, changes: list[RiskChange], now: datetime, settings: Settings, sender=None
 ) -> None:
-    if sender is None and settings.slack_webhook_url:
-        sender = SlackSender(settings.slack_webhook_url)
+    eff = effective_settings(session, settings)
+    if sender is None and eff.slack_webhook_url:
+        sender = SlackSender(eff.slack_webhook_url)
     for change in changes:
         specs = alerts_for(change)
         if not specs:
@@ -139,11 +141,11 @@ def dispatch(
             if spec.kind == "blocked":
                 value = next((f.get("value") for f in (rs.factors or []) if f.get("id") == "blocked"), "")
                 spec = AlertSpec(spec.kind, spec.issue_key, spec.project, spec.level, f"blocked:{change.key}:{value}")
-            text = format_alert(spec, issue, rs, settings)
-            status = notify(session, spec, text, sender, now, settings.slack_max_per_hour)
+            text = format_alert(spec, issue, rs, eff)
+            status = notify(session, spec, text, sender, now, eff.slack_max_per_hour)
             insert_urgent_messages(session, spec, text, now)
             sent_any = sent_any or status == "sent"
         if sent_any:
             rs.last_alerted_level = change.level.name
-    flush_pending(session, sender, now, settings.slack_max_per_hour)
+    flush_pending(session, sender, now, eff.slack_max_per_hour)
     session.flush()

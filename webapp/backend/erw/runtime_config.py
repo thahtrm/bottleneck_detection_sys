@@ -10,14 +10,24 @@ from erw.kv import get_kv
 from erw.settings import Settings
 
 _FLOAT_OVERRIDES = ("delay_threshold", "criticality_top_pct")
+_INT_OVERRIDES = ("slack_max_per_hour",)
+_STR_OVERRIDES = ("slack_webhook_url", "web_base_url")
 
 
 def effective_settings(session: Session, settings: Settings) -> Settings:
-    update = {}
+    update: dict[str, object] = {}
     for key in _FLOAT_OVERRIDES:
         raw = get_kv(session, key)
         if raw is not None:
             update[key] = float(raw)
+    for key in _INT_OVERRIDES:
+        raw = get_kv(session, key)
+        if raw is not None:
+            update[key] = int(raw)
+    for key in _STR_OVERRIDES:
+        raw = get_kv(session, key)
+        if raw is not None:
+            update[key] = raw
     return settings.model_copy(update=update) if update else settings
 
 
