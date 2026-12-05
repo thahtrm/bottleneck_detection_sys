@@ -175,6 +175,7 @@ class SlackBotClient:
         self._backoff = backoff
         self._api_base = api_base.rstrip("/")
         self._email_cache: dict[str, tuple[float, str | None]] = {}
+        self._users_info_missing_scope = False
 
     def _headers(self) -> dict[str, str]:
         return {"Authorization": f"Bearer {self.bot_token}"}
@@ -244,7 +245,7 @@ class SlackBotClient:
         return self._call("POST", "auth.test")
 
     def get_user_email(self, user_id: str, *, cache_ttl: float = 600.0) -> str | None:
-        if not user_id:
+        if not user_id or self._users_info_missing_scope:
             return None
         now = time.monotonic()
         cached = self._email_cache.get(user_id)
@@ -253,7 +254,14 @@ class SlackBotClient:
         try:
             data = self._call("GET", "users.info", params={"user": user_id})
         except SlackError as exc:
-            log.warning("Slack users.info failed for %s: %s", user_id, exc)
+            if "missing_scope" in str(exc):
+                self._users_info_missing_scope = True
+                log.warning(
+                    "Slack users.info missing_scope (add users:read & users:read.email to Slack App); "
+                    "suppressing further warnings"
+                )
+            else:
+                log.warning("Slack users.info failed for %s: %s", user_id, exc)
             return None
         user_obj = data.get("user") if isinstance(data.get("user"), dict) else {}
         profile = user_obj.get("profile") if isinstance(user_obj.get("profile"), dict) else {}

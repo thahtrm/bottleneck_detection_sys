@@ -48,17 +48,18 @@ def test_alerts_for_no_change_and_decrease():
 
 
 def test_alerts_for_blocked_and_critical():
-    # Only newly created issues emit critical alerts (R17)
+    # Critical alerts fire whenever an issue becomes critical (both on creation and after ML batch)
     existing = alerts_for(chg(prev=Level.HIGH, nb=True, cc=True, is_new=False))
-    assert [a.kind for a in existing] == ["blocked"]
+    assert [a.kind for a in existing] == ["blocked", "critical"]
+    assert existing[1].dedup_key == "critical:DEMO-1"
 
     new_med = alerts_for(chg(lvl=Level.MED, nb=True, cc=True, is_new=True))
     assert [a.kind for a in new_med] == ["blocked", "critical"]
-    assert new_med[1].dedup_key == "critical:DEMO-1:MED"
+    assert new_med[1].dedup_key == "critical:DEMO-1"
 
     new_high = alerts_for(chg(lvl=Level.HIGH, nb=True, cc=True, is_new=True))
     assert [a.kind for a in new_high] == ["risk_new", "blocked", "critical"]
-    assert new_high[2].dedup_key == "critical:DEMO-1:HIGH"
+    assert new_high[2].dedup_key == "critical:DEMO-1"
 
 
 def test_duplicate_alert_suppressed(session):
@@ -241,3 +242,28 @@ def test_dispatch_risk_up_writes_one_urgent_per_pm_and_posts_slack(session, sett
 def test_insert_urgent_ignores_digest_kind(session):
     spec = AlertSpec("digest", None, "DEMO", None, "digest:DEMO:2026-11-04")
     assert insert_urgent_messages(session, spec, "x", NOW) == 0
+
+
+def test_flush_pending_expires_old_digests_and_prioritizes_alerts(session):
+    old_digest = Notification(
+        kind="digest", issue_key=None, project_key="DEMO",
+        dedup_key="digest:DEMO:2026-11-01", text="old digest", status="rate_limited",
+    )
+    today_digest = Notification(
+        kind="digest", issue_key=None, project_key="DEMO",
+        dedup_key="digest:DEMO:2026-11-04", text="today digest", status="rate_limited",
+    )
+    urgent = Notification(
+        kind="critical", issue_key="DEMO-9", project_key="DEMO",
+        dedup_key="critical:DEMO-9", text="critical alert", status="rate_limited",
+    )
+    session.add_all([old_digest, today_digest, urgent])
+    session.flush()
+
+    sender = FakeSender()
+    delivered = flush_pending(session, sender, NOW, max_per_hour=1)
+    assert delivered == 1
+    assert sender.texts == ["critical alert"]
+    assert session.get(Notification, old_digest.id).status == "expired"
+    assert session.get(Notification, urgent.id).status == "sent"
+    assert session.get(Notification, today_digest.id).status == "rate_limited"

@@ -771,7 +771,7 @@ def update_version(
     session: Session = Depends(get_session),
     settings: Settings = Depends(get_settings),
 ) -> dict[str, Any]:
-    local_mode_or_403(request, settings, session, key)
+    app_settings = local_mode_or_403(request, settings, session, key)
     _ensure_project(session, key)
     require_pm(key, user=user, session=session)
     try:
@@ -780,6 +780,7 @@ def update_version(
             key,
             version_id,
             _present_fields(body, ("name", "description", "start_date", "release_date", "released")),
+            settings=app_settings,
         )
     except JiraError as exc:
         raise _jira_http(exc) from exc
@@ -873,7 +874,7 @@ def update_sprint(
     session: Session = Depends(get_session),
     settings: Settings = Depends(get_settings),
 ) -> dict[str, Any]:
-    local_mode_or_403(request, settings, session, key)
+    app_settings = local_mode_or_403(request, settings, session, key)
     _ensure_project(session, key)
     require_pm(key, user=user, session=session)
     try:
@@ -882,6 +883,7 @@ def update_sprint(
             key,
             sprint_id,
             _present_fields(body, ("name", "goal", "start_at", "end_at")),
+            settings=app_settings,
         )
     except JiraError as exc:
         raise _jira_http(exc) from exc
@@ -898,11 +900,11 @@ def start_sprint(
     session: Session = Depends(get_session),
     settings: Settings = Depends(get_settings),
 ) -> dict[str, Any]:
-    local_mode_or_403(request, settings, session, key)
+    app_settings = local_mode_or_403(request, settings, session, key)
     _ensure_project(session, key)
     require_pm(key, user=user, session=session)
     try:
-        sprint = LocalJiraService.start_sprint(session, key, sprint_id)
+        sprint = LocalJiraService.start_sprint(session, key, sprint_id, settings=app_settings)
     except JiraError as exc:
         raise _jira_http(exc) from exc
     session.commit()

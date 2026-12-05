@@ -52,8 +52,23 @@ def create_app(
 
     @asynccontextmanager
     async def lifespan(app: FastAPI):
-        if catch_up_on_startup and settings.jira_mode == "jira_cloud" and settings.jira_base_url:
-            jobs.executor.submit(jobs.run_catch_up)
+        if catch_up_on_startup and (settings.jira_base_url or "").strip():
+            should_catch_up = settings.jira_mode == "jira_cloud"
+            if not should_catch_up:
+                from sqlalchemy import select as _select
+
+                from erw.db import SessionLocal
+                from erw.models import Project
+
+                with SessionLocal(bind=engine) as _s:
+                    should_catch_up = (
+                        _s.scalars(
+                            _select(Project.key).where(Project.origin == "jira", Project.tracked.is_(True)).limit(1)
+                        ).first()
+                        is not None
+                    )
+            if should_catch_up:
+                jobs.executor.submit(jobs.run_catch_up)
         app.state.scheduler = jobs.start_scheduler(settings) if start_scheduler_on_startup else None
         try:
             yield

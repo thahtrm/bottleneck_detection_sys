@@ -15,7 +15,7 @@ from erw.domain.rules import evaluate_rules
 from erw.domain.timeline import build_timeline
 from erw.domain.types import Level, ModelSignals, ProjectStats
 from erw.ingest.sync import SyncResult
-from erw.models import Change, Issue, IssueSprint, IssueVersion, Link, RiskState, Score, Sprint, Version
+from erw.models import Change, Issue, IssueSprint, IssueVersion, Link, Project, RiskState, Score, Sprint, Version
 from erw.runtime_config import effective_settings, risk_thresholds
 from erw.settings import Settings
 
@@ -173,9 +173,19 @@ def evaluate_issue(
     )
 
 
+def tracked_project_keys(session: Session, settings: Settings) -> list[str]:
+    """Return tracked project keys combining DB Project.tracked with settings.jira_projects."""
+    db_projects = session.scalars(select(Project)).all()
+    tracked = {p.key for p in db_projects if p.tracked}
+    untracked = {p.key for p in db_projects if not p.tracked}
+    combined = (set(settings.jira_projects) | tracked) - untracked
+    return sorted(combined)
+
+
 def evaluate_all(session: Session, now: datetime, settings: Settings) -> list[RiskChange]:
+    projects = tracked_project_keys(session, settings)
     keys = session.scalars(
-        select(Issue.key).where(Issue.project_key.in_(settings.jira_projects), Issue.deleted_at.is_(None)).order_by(Issue.key)
+        select(Issue.key).where(Issue.project_key.in_(projects), Issue.deleted_at.is_(None)).order_by(Issue.key)
     ).all()
     changes: list[RiskChange] = []
     for k in keys:

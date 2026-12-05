@@ -169,3 +169,39 @@ def test_create_app_installs_webhook_filter_on_uvicorn_access(client):
 
     logger = logging.getLogger("uvicorn.access")
     assert any(isinstance(f, WebhookSecretFilter) for f in logger.filters)
+
+
+def test_comment_created_webhook_syncs_and_triggers_on_synced(client, fake_jira, session, issue_new, monkeypatch):
+    fake_jira.issues["DEMO-1"] = issue_new
+    _post(client, "wh_issue_created")
+    _drain()
+
+    updated = json.loads(json.dumps(issue_new))
+    updated["fields"]["updated"] = "2026-11-04T15:00:00.000+0000"
+    fake_jira.issues["DEMO-1"] = updated
+
+    calls = []
+    monkeypatch.setattr("erw.jobs.on_synced", lambda s, results, now, st: calls.append(results) or [])
+    r = client.post(
+        f"/webhooks/jira/{SECRET}",
+        json={"webhookEvent": "comment_created", "issue": {"key": "DEMO-1"}},
+    )
+    assert r.status_code == 200
+    _drain()
+    assert [(res.kind, res.key) for res in calls[-1]] == [("updated", "DEMO-1")]
+
+
+def test_get_client_uses_jira_cloud_when_base_url_set_in_local_mode(engine):
+    from erw.integrations.jira import JiraClient
+    from erw.settings import Settings
+
+    prev_settings, prev_engine, prev_client = jobs._settings, jobs._engine, jobs._client
+    try:
+        jobs.set_client(None)
+        jobs.configure(
+            Settings(_env_file=None, jira_mode="local", jira_base_url="https://example.atlassian.net"),
+            engine,
+        )
+        assert isinstance(jobs.get_client(), JiraClient)
+    finally:
+        jobs._settings, jobs._engine, jobs._client = prev_settings, prev_engine, prev_client

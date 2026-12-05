@@ -11,7 +11,7 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from erw.api.actions import get_jira_client
+from erw.api.actions import get_jira_client, resolve_jira_client_for_project
 from erw.auth import get_session, require_authenticated_user, require_developer, require_pm, require_viewer
 from erw.integrations.jira import JiraClient, JiraError
 from erw.integrations.llm import enqueue_suggestion, get_cached_suggestion
@@ -473,14 +473,17 @@ def dismiss_issue_risk(
 @issues_router.get("/{key}/transitions")
 def list_issue_transitions(
     key: str,
+    request: Request,
     user: User = Depends(require_authenticated_user),
     session: Session = Depends(get_session),
+    settings: Settings = Depends(get_settings),
     jira_client: JiraClient = Depends(get_jira_client),
 ) -> list[dict[str, Any]]:
     issue = session.get(Issue, key)
     if issue is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Issue not found")
     require_developer(issue.project_key, user=user, session=session)
+    jira_client = resolve_jira_client_for_project(request, session, settings, issue.project_key, jira_client)
     try:
         transitions = jira_client.get_transitions(key)
     except (JiraError, httpx.HTTPError) as e:

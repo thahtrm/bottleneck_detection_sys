@@ -1051,6 +1051,9 @@ class LocalJiraService:
         issue.raw = LocalJiraService.build_issue_raw(session, issue, settings)
         session.flush()
         LocalJiraService.evaluate_with_neighbors(session, [key], now, settings, is_new=True)
+        from erw import jobs
+
+        jobs.schedule_debounced_model_batch()
         return issue
 
     @staticmethod
@@ -2325,7 +2328,14 @@ class LocalJiraService:
         return version
 
     @staticmethod
-    def update_version(session: Session, project_key: str, version_id: int, fields: dict[str, Any]) -> Version:
+    def update_version(
+        session: Session,
+        project_key: str,
+        version_id: int,
+        fields: dict[str, Any],
+        *,
+        settings: Settings | None = None,
+    ) -> Version:
         _load_project(session, project_key)
         version = session.get(Version, int(version_id))
         if version is None or version.project_key != project_key:
@@ -2344,6 +2354,15 @@ class LocalJiraService:
         if "released" in fields:
             version.released = bool(fields["released"])
         session.flush()
+        affected_keys = list(
+            session.scalars(
+                select(IssueVersion.issue_key)
+                .where(IssueVersion.version_id == version.id, IssueVersion.relation_type == "fix")
+                .distinct()
+            ).all()
+        )
+        if affected_keys:
+            LocalJiraService.evaluate_with_neighbors(session, affected_keys, utcnow(), settings)
         return version
 
     @staticmethod
@@ -2417,7 +2436,14 @@ class LocalJiraService:
         return sprint
 
     @staticmethod
-    def update_sprint(session: Session, project_key: str, sprint_id: int, fields: dict[str, Any]) -> Sprint:
+    def update_sprint(
+        session: Session,
+        project_key: str,
+        sprint_id: int,
+        fields: dict[str, Any],
+        *,
+        settings: Settings | None = None,
+    ) -> Sprint:
         _load_project(session, project_key)
         sprint = session.get(Sprint, int(sprint_id))
         if sprint is None or sprint.project_key != project_key:
@@ -2434,10 +2460,21 @@ class LocalJiraService:
         if "end_at" in fields:
             sprint.end_at = _optional_dt(fields["end_at"])
         session.flush()
+        affected_keys = list(
+            session.scalars(select(IssueSprint.issue_key).where(IssueSprint.sprint_id == sprint.id)).all()
+        )
+        if affected_keys:
+            LocalJiraService.evaluate_with_neighbors(session, affected_keys, utcnow(), settings)
         return sprint
 
     @staticmethod
-    def start_sprint(session: Session, project_key: str, sprint_id: int) -> Sprint:
+    def start_sprint(
+        session: Session,
+        project_key: str,
+        sprint_id: int,
+        *,
+        settings: Settings | None = None,
+    ) -> Sprint:
         _load_project(session, project_key)
         sprint = session.get(Sprint, int(sprint_id))
         if sprint is None or sprint.project_key != project_key:
@@ -2457,6 +2494,11 @@ class LocalJiraService:
         if sprint.start_at is None:
             sprint.start_at = utcnow()
         session.flush()
+        affected_keys = list(
+            session.scalars(select(IssueSprint.issue_key).where(IssueSprint.sprint_id == sprint.id)).all()
+        )
+        if affected_keys:
+            LocalJiraService.evaluate_with_neighbors(session, affected_keys, utcnow(), settings)
         return sprint
 
     @staticmethod
@@ -2492,6 +2534,8 @@ class LocalJiraService:
         for issue in affected:
             issue.raw = LocalJiraService.build_issue_raw(session, issue, settings)
         session.flush()
+        if affected:
+            LocalJiraService.evaluate_with_neighbors(session, [i.key for i in affected], utcnow(), settings)
         return sprint, moved
 
     @staticmethod
@@ -2773,3 +2817,19 @@ def make_jira_client(
     if getattr(settings, "jira_mode", "local") == "local":
         return LocalJiraClient(settings, session=session, engine=engine, actor=actor)
     return JiraClient(settings)
+
+
+def make_jira_client_for_project(
+    settings: Settings,
+    *,
+    project_origin: str | None,
+    session: Session | None = None,
+    engine: Engine | None = None,
+    actor: User | None = None,
+) -> JiraClient | LocalJiraClient:
+    """In jira_cloud mode always use JiraClient; in local mode route origin='jira' projects to JiraClient when configured."""
+    if getattr(settings, "jira_mode", "local") != "local":
+        return JiraClient(settings)
+    if project_origin == "jira" and (getattr(settings, "jira_base_url", "") or "").strip():
+        return JiraClient(settings)
+    return LocalJiraClient(settings, session=session, engine=engine, actor=actor)

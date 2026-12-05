@@ -92,6 +92,7 @@ def upsert_issue_json(session: Session, raw: dict, settings: Settings) -> SyncRe
 
     issue = session.get(Issue, key)
     created = issue is None
+    prev_updated_at = issue.updated_at if issue is not None else None
     if created:
         issue = Issue(key=key)
     status = fields.get("status") or {}
@@ -205,6 +206,8 @@ def upsert_issue_json(session: Session, raw: dict, settings: Settings) -> SyncRe
         return SyncResult("created", key, frozenset(changed))
     if changed:
         return SyncResult("updated", key, frozenset(changed))
+    if prev_updated_at != issue.updated_at:
+        return SyncResult("updated", key, frozenset({"updated"}))
     return SyncResult("unchanged", key)
 
 
@@ -248,12 +251,12 @@ def sync_version(session: Session, raw_version: dict, project_key: str | None = 
 
 def catch_up(session: Session, client: JiraClient, settings: Settings, now: datetime) -> int:
     """Re-sync issues updated since the last webhook/catch-up (minus 5 min) plus any pending_sync keys."""
-    from erw.pipeline.evaluate import on_synced
+    from erw.pipeline.evaluate import on_synced, tracked_project_keys
 
     simulate_keys = set(
         session.scalars(select(Project.key).where(Project.origin == "simulate")).all()
     )
-    cloud_projects = [p for p in settings.jira_projects if p not in simulate_keys]
+    cloud_projects = [p for p in tracked_project_keys(session, settings) if p not in simulate_keys]
     if not cloud_projects:
         return 0
     projects = ", ".join(f'"{p}"' for p in cloud_projects)

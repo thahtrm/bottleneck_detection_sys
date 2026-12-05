@@ -11,8 +11,8 @@ from sqlalchemy.orm import Session
 from erw.ingest.sync import sync_issue
 from erw.integrations.jira import match_transition
 from erw.integrations.slack import SlackSender
-from erw.runtime_config import effective_settings
 from erw.models import Action, User
+from erw.runtime_config import effective_settings
 
 if TYPE_CHECKING:
     from erw.integrations.jira import JiraClient
@@ -160,8 +160,14 @@ def execute_action(
         except Exception as e:
             log.warning("Failed to send Slack notification for action %s: %s", action_id, e)
 
-    # Re-sync issue from Jira to update local state
-    sync_issue(session, jira_client, issue_key, settings)
+    # Re-sync issue from Jira to update local state and re-evaluate risk immediately for Jira Cloud
+    sync_res = sync_issue(session, jira_client, issue_key, settings)
+    from erw.integrations.local_jira import LocalJiraClient
+
+    if not isinstance(jira_client, LocalJiraClient):
+        from erw.pipeline.evaluate import on_synced
+
+        on_synced(session, [sync_res], datetime.now(UTC), settings)
 
     session.commit()
     return {"status": "applied", "action_id": action.id, "applied_items": len(raw_items)}

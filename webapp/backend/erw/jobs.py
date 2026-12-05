@@ -1,6 +1,9 @@
 from __future__ import annotations
 
 import logging
+import os
+import threading
+import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime
 from zoneinfo import ZoneInfo
@@ -12,14 +15,14 @@ from sqlalchemy.orm import Session
 
 from erw.db import SessionLocal, utcnow
 from erw.ingest.sync import SyncResult, catch_up, mark_deleted, sync_issue, sync_sprint, sync_version
-from erw.integrations.jira import JiraError
+from erw.integrations.jira import JiraClient, JiraError
 from erw.integrations.llm import generate_suggestion, get_cached_suggestion
 from erw.integrations.local_jira import make_jira_client
 from erw.kv import kv_get_json, kv_set, kv_set_json
 from erw.models import Issue, Project, RiskState
 from erw.pipeline.chat_recommend import enqueue_message_recommendation
 from erw.pipeline.chat_reports import run_due_reports
-from erw.pipeline.evaluate import on_synced
+from erw.pipeline.evaluate import on_synced, tracked_project_keys
 from erw.settings import Settings
 
 log = logging.getLogger(__name__)
@@ -31,9 +34,24 @@ _settings: Settings | None = None
 _engine: Engine | None = None
 _client = None
 
+_DEBOUNCE_LOCK = threading.Lock()
+_debounce_timer: threading.Timer | None = None
+_last_debounced_batch_ts: float = 0.0
+DEBOUNCE_DELAY_SECONDS = 60.0
+DEBOUNCE_COOLDOWN_SECONDS = 600.0
+
+
+def cancel_debounced_model_batch() -> None:
+    global _debounce_timer
+    with _DEBOUNCE_LOCK:
+        if _debounce_timer is not None:
+            _debounce_timer.cancel()
+            _debounce_timer = None
+
 
 def configure(settings: Settings, engine: Engine) -> None:
     global _settings, _engine
+    cancel_debounced_model_batch()
     _settings, _engine = settings, engine
 
 
@@ -47,6 +65,8 @@ def get_client():
     if _client is not None:
         return _client
     s = _settings or Settings(_env_file=None)
+    if (s.jira_base_url or "").strip():
+        return JiraClient(s)
     return make_jira_client(s, engine=_engine)
 
 
@@ -107,6 +127,15 @@ def dispatch_event(session: Session, payload: dict, client, settings: Settings) 
         if event == "jira:issue_deleted":
             return [mark_deleted(session, key)]
         return _sync_keys(session, client, settings, [key])
+    if event in ("comment_created", "comment_updated", "comment_deleted"):
+        key = (payload.get("issue") or {}).get("key")
+        if not key:
+            return []
+        project_key = key.split("-", 1)[0]
+        if _simulated_project(session, project_key):
+            log.info("ignoring webhook %s for simulated project %s", event, project_key)
+            return []
+        return _sync_keys(session, client, settings, [key])
     if event in ("issuelink_created", "issuelink_deleted"):
         link = payload["issueLink"]
         return _sync_keys(session, client, settings, [str(link["sourceIssueId"]), str(link["destinationIssueId"])])
@@ -149,6 +178,8 @@ def handle_webhook(payload: dict) -> None:
                 on_synced(session, results, now, settings)
                 kv_set(session, "last_webhook_at", now.isoformat())
                 session.commit()
+                if any(r.kind == "created" for r in results):
+                    schedule_debounced_model_batch()
             except Exception:
                 session.rollback()
                 raise
@@ -166,11 +197,7 @@ def run_catch_up() -> None:
 
 
 def pregenerate_top_risky_suggestions(session: Session, settings: Settings) -> int:
-    has_any_project = session.scalars(select(Project.key).limit(1)).first() is not None
-    if has_any_project:
-        project_keys = list(session.scalars(select(Project.key).where(Project.tracked.is_(True))).all())
-    else:
-        project_keys = list(settings.jira_projects)
+    project_keys = tracked_project_keys(session, settings)
 
     count = 0
     for project_key in project_keys:
@@ -243,6 +270,60 @@ def _morning_body() -> None:
 
 
 
+def _debounced_batch_body() -> None:
+    global _last_debounced_batch_ts
+    from erw.ml.batch import BatchBusy, LibraryScorers, make_unload_llm, run_model_batch
+
+    if _engine is None or _settings is None:
+        return
+    try:
+        with SessionLocal(bind=_engine) as session:
+            report = run_model_batch(
+                session, _settings, utcnow(), LibraryScorers(_settings), unload_llm=make_unload_llm(_settings)
+            )
+            _last_debounced_batch_ts = time.monotonic()
+            log.info("debounced model batch done: %s", report)
+    except BatchBusy:
+        log.info("debounced model batch skipped: another batch is already running")
+    except Exception:
+        log.exception("debounced model batch failed")
+
+
+def schedule_debounced_model_batch(
+    *,
+    delay_seconds: float = DEBOUNCE_DELAY_SECONDS,
+    cooldown_seconds: float = DEBOUNCE_COOLDOWN_SECONDS,
+    force: bool = False,
+) -> bool:
+    """Schedule a background ML batch after new issue creation, respecting debounce and cooldown."""
+    global _debounce_timer
+    if _engine is None or _settings is None:
+        return False
+    if not force and os.environ.get("PYTEST_CURRENT_TEST"):
+        return False
+    with _DEBOUNCE_LOCK:
+        if _debounce_timer is not None and _debounce_timer.is_alive():
+            return False
+        now_mono = time.monotonic()
+        wait = delay_seconds
+        if _last_debounced_batch_ts > 0:
+            rem = cooldown_seconds - (now_mono - _last_debounced_batch_ts)
+            if rem > wait:
+                wait = rem
+
+        def _fire() -> None:
+            global _debounce_timer
+            with _DEBOUNCE_LOCK:
+                _debounce_timer = None
+            executor.submit(_debounced_batch_body)
+
+        timer = threading.Timer(wait, _fire)
+        timer.daemon = True
+        timer.start()
+        _debounce_timer = timer
+        return True
+
+
 def morning_job() -> None:
     """06:45: catch-up then model batch, run in the executor thread so writes stay serialised."""
     try:
@@ -259,10 +340,11 @@ def _digest_body(now: datetime) -> None:
 
     with SessionLocal(bind=_engine) as session:
         eff = effective_settings(session, _settings)
+        projects = tracked_project_keys(session, eff)
 
     sender = SlackSender(eff.slack_webhook_url) if eff.slack_webhook_url else None
     date_iso = now.astimezone(ZoneInfo(eff.tz)).date().isoformat()
-    for project in eff.jira_projects:
+    for project in projects:
         try:
             with SessionLocal(bind=_engine) as session:
                 text = build_digest(session, project, now, eff)
@@ -275,7 +357,7 @@ def _digest_body(now: datetime) -> None:
 
     try:
         with SessionLocal(bind=_engine) as session:
-            flushed = flush_pending(session, sender, now, eff.slack_max_per_hour)
+            flushed = flush_pending(session, sender, now, eff.slack_max_per_hour, tz=eff.tz)
             session.commit()
             if flushed:
                 log.info("flushed %d pending notifications", flushed)

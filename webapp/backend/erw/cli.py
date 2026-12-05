@@ -11,6 +11,7 @@ from erw.settings import get_settings
 
 WEBHOOK_EVENTS = [
     "jira:issue_created", "jira:issue_updated", "jira:issue_deleted",
+    "comment_created", "comment_updated", "comment_deleted",
     "issuelink_created", "issuelink_deleted",
     "sprint_created", "sprint_updated", "sprint_started", "sprint_closed",
     "jira:version_created", "jira:version_updated", "jira:version_released",
@@ -216,7 +217,7 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "register-webhook":
-        if settings.jira_mode == "jira_cloud":
+        if (settings.jira_base_url or "").strip():
             client = JiraClient(settings.jira_base_url, settings.jira_email, settings.jira_api_token)
         else:
             engine = make_engine(settings.db_url)
@@ -231,7 +232,7 @@ def main(argv: list[str] | None = None) -> int:
     engine = make_engine(settings.db_url)
     init_db(engine)
     jobs.configure(settings, engine)
-    if settings.jira_mode == "jira_cloud":
+    if (settings.jira_base_url or "").strip():
         client = JiraClient(settings.jira_base_url, settings.jira_email, settings.jira_api_token)
     else:
         client = LocalJiraClient(settings, engine=engine)

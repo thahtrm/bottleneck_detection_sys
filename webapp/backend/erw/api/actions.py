@@ -12,8 +12,8 @@ from erw.auth import get_current_user, get_session, require_authenticated_user, 
 from erw.db import utcnow
 from erw.domain.actions import execute_action
 from erw.integrations.jira import JiraClient, JiraError
-from erw.integrations.local_jira import LocalJiraClient, make_jira_client
-from erw.models import Action, Issue, User
+from erw.integrations.local_jira import LocalJiraClient, make_jira_client, make_jira_client_for_project
+from erw.models import Action, Issue, Project, User
 from erw.settings import Settings, get_settings
 
 actions_router = APIRouter(prefix="/api/actions", tags=["actions"])
@@ -59,6 +59,32 @@ def _parse_timestamp(s: str) -> datetime:
     return dt.astimezone(UTC)
 
 
+def resolve_jira_client_for_project(
+    request: Request,
+    session: Session,
+    settings: Settings,
+    project_key: str,
+    fallback_client: JiraClient | LocalJiraClient,
+) -> JiraClient | LocalJiraClient:
+    from erw import jobs
+
+    if getattr(jobs, "_client", None) is not None:
+        return fallback_client
+    if get_jira_client in getattr(request.app, "dependency_overrides", {}):
+        return fallback_client
+    app_settings = getattr(request.app.state, "settings", None) or settings
+    engine = getattr(request.app.state, "engine", None)
+    actor = get_current_user(request, session=session, settings=app_settings)
+    project = session.get(Project, project_key)
+    return make_jira_client_for_project(
+        app_settings,
+        project_origin=project.origin if project is not None else None,
+        session=session,
+        engine=engine,
+        actor=actor,
+    )
+
+
 @actions_router.post("/propose", status_code=status.HTTP_201_CREATED)
 def propose_action(
     body: ProposeActionRequest,
@@ -93,6 +119,7 @@ def propose_action(
 def confirm_action(
     id: int,
     body: ConfirmActionRequest,
+    request: Request,
     user: User = Depends(require_authenticated_user),
     session: Session = Depends(get_session),
     settings: Settings = Depends(get_settings),
@@ -106,6 +133,7 @@ def confirm_action(
     if issue is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Issue not found")
     require_pm(issue.project_key, user=user, session=session)
+    jira_client = resolve_jira_client_for_project(request, session, settings, issue.project_key, jira_client)
 
     try:
         exp_dt = _parse_timestamp(body.expected_updated)
